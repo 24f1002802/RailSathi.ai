@@ -1,12 +1,3 @@
-#  Samvaad AI
-
-> **Homingo Hackathon — Edition 01**  
-> **Track:** LLM Apps | **Statement:** C2 — *Voice is the interface*
-
-**Samvaad AI** is a real-time, vernacular voice-first AI assistant designed so users can interact with services naturally by speaking in **Hindi, Hinglish, or regional languages**—without needing to type.
-
----
-
 # RailSaathi 🚆🇮🇳
 
 **Voice-First Indian Railway AI Assistant — Phase 1 Backend**
@@ -272,9 +263,9 @@ curl -X GET "http://localhost:8000/api/trains/12919/live?station=BPL" -H "Accept
 
 ## 🧪 Automated Testing
 
-RailSaathi includes a comprehensive test suite covering live on-time trains, delays, stale data thresholds, estimated schedules, missing fields resilience, and all upstream error codes (400, 404, 429, 502, 504).
+RailSaathi includes a comprehensive test suite covering live on-time trains, delays, stale data thresholds, estimated schedules, missing fields resilience, Exotel 8kHz PCM framing/VAD/WebSocket calling, and all upstream error codes (400, 404, 429, 502, 504).
 
-All network calls to RailRadar are mocked, ensuring zero external dependencies and fast deterministic execution.
+All network calls to RailRadar, Gemini, and Sarvam are mocked, ensuring zero external dependencies and fast deterministic execution.
 
 ### Run Tests:
 ```bash
@@ -283,13 +274,33 @@ pytest -v
 
 ---
 
-## 🗺️ Future Roadmap (Phase 2 & Beyond)
+## 📞 Exotel Indian Phone Calling Setup (Voicebot Applet)
 
-1. **Gemini Live AI Reasoning:**
-   - Multi-lingual Natural Language Understanding (Hindi, Hinglish, English).
-   - Conversational train query handling and PNR status questions.
-2. **Exotel Telephony Integration:**
-   - Inbound telephony webhook handlers for Indian phone numbers.
-   - IVR flow with real-time speech streaming.
-3. **Low-Latency Speech Pipeline:**
-   - Seamless STT (Speech-to-Text) and TTS (Text-to-Speech) for human-like conversational experience.
+RailSaathi exposes a live bidirectional WebSocket endpoint compatible with **Exotel's Voicebot Applet**:
+
+- **Dynamic Stream URL Endpoint:** `GET /api/telephony/exotel/endpoint` (returns `{"url": "wss://<your-host>/api/telephony/exotel/stream"}`)
+- **Bidirectional Audio Stream:** `WS /api/telephony/exotel/stream` (`8000 Hz`, 16-bit mono Linear PCM, strict `320`-byte aligned chunks, energy VAD, DTMF 5-digit train lookup, and barge-in `clear` support)
+
+### Quick Local Tunnel Test with ngrok:
+1. Ensure `.env` has valid `RAILRADAR_API_KEY`, `GEMINI_API_KEY`, and `SARVAM_API_KEY`.
+2. Start the server:
+   ```bash
+   uvicorn app.main:app --host 0.0.0.0 --port 8000
+   ```
+3. Expose port `8000` over HTTPS/WSS using `ngrok`:
+   ```bash
+   ngrok http 8000
+   ```
+4. In your **Exotel Dashboard → App Builder (Passthru / Voicebot Applet)**:
+   - Set **Sample Rate** to `8000 Hz` (`16-bit PCM` / `audio/x-raw`).
+   - Either paste `wss://<your-ngrok-domain>/api/telephony/exotel/stream` directly or point the dynamic URL field to `https://<your-ngrok-domain>/api/telephony/exotel/endpoint`.
+5. Call your Exophone number, speak in Hindi, Hinglish, or English (or press a 5-digit train number + `#` on your keypad), and interrupt anytime thanks to barge-in detection!
+
+---
+
+## 🗺️ Future Roadmap
+
+1. **Live Station Boards & Coach Positions:**
+   - Upcoming arrivals/departures at any station (`GET /v1/stations/{code}/live`) and coach composition details.
+2. **Real-Time PNR & Seat Availability Lookups:**
+   - Extend spoken queries with PNR confirmation predictions.

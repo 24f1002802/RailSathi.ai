@@ -140,7 +140,13 @@
               <span id="mic-label">Speak</span>
             </button>
           </div>
-          <p id="mic-status" class="hidden text-[11px] text-rose-400 font-medium text-center animate-pulse">Recording... Click Stop when finished speaking.</p>
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input type="checkbox" id="mic-autostop" checked class="accent-rose-500 rounded">
+              <span>Auto-stop on silence</span>
+            </label>
+            <span id="mic-status" class="hidden text-rose-400 font-medium animate-pulse">Recording...</span>
+          </div>
         </div>
 
         <!-- TAB 2: DIRECT TRAIN LOOKUP -->
@@ -416,6 +422,8 @@
     let mediaRecorder = null;
     let recordedChunks = [];
     let isRecording = false;
+    let micAudioCtx = null;
+    let micSilenceTimer = null;
     const audioPlayer = document.getElementById('sarvam-audio-player');
     const waveform = document.getElementById('waveform');
 
@@ -499,6 +507,31 @@
       document.getElementById('nlu-bar').classList.add('hidden');
     }
 
+    function stopMicUiAndRecorder() {
+      const micBtn = document.getElementById('mic-btn');
+      const micIcon = document.getElementById('mic-icon');
+      const micLabel = document.getElementById('mic-label');
+      const micStatus = document.getElementById('mic-status');
+
+      isRecording = false;
+      micIcon.textContent = '🎤';
+      micLabel.textContent = 'Speak';
+      micStatus.classList.add('hidden');
+      micBtn.className = 'px-4 py-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 font-semibold text-sm flex items-center justify-center space-x-1.5 transition';
+
+      if (micSilenceTimer) {
+        clearInterval(micSilenceTimer);
+        micSilenceTimer = null;
+      }
+      if (micAudioCtx) {
+        try { micAudioCtx.close(); } catch (e) {}
+        micAudioCtx = null;
+      }
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+    }
+
     async function toggleMicRecording() {
       const micBtn = document.getElementById('mic-btn');
       const micIcon = document.getElementById('mic-icon');
@@ -526,20 +559,49 @@
           isRecording = true;
           micIcon.textContent = '⏹️';
           micLabel.textContent = 'Stop';
+          micStatus.textContent = 'Listening...';
           micStatus.classList.remove('hidden');
           micBtn.className = 'px-4 py-3 rounded-xl bg-rose-600 text-white font-semibold text-sm flex items-center justify-center space-x-1.5 shadow-lg shadow-rose-600/30 transition';
+
+          // Optional Web Audio AnalyserNode auto-stop on silence (~1.1s after user stops speaking)
+          const autoStopEnabled = document.getElementById('mic-autostop')?.checked;
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (autoStopEnabled && AudioCtx) {
+            micAudioCtx = new AudioCtx();
+            const source = micAudioCtx.createMediaStreamSource(stream);
+            const analyser = micAudioCtx.createAnalyser();
+            analyser.fftSize = 1024;
+            source.connect(analyser);
+            const dataArray = new Uint8Array(analyser.fftSize);
+            let heardSpeech = false;
+            let silenceStartMs = null;
+
+            micSilenceTimer = setInterval(() => {
+              if (!isRecording) return;
+              analyser.getByteTimeDomainData(dataArray);
+              let sumSq = 0;
+              for (let i = 0; i < dataArray.length; i++) {
+                const normalized = (dataArray[i] - 128) / 128;
+                sumSq += normalized * normalized;
+              }
+              const rms = Math.sqrt(sumSq / dataArray.length);
+              if (rms > 0.025) {
+                heardSpeech = true;
+                silenceStartMs = null;
+                micStatus.textContent = 'Speaking detected...';
+              } else if (heardSpeech) {
+                if (!silenceStartMs) silenceStartMs = Date.now();
+                if (Date.now() - silenceStartMs >= 1100) {
+                  stopMicUiAndRecorder();
+                }
+              }
+            }, 100);
+          }
         } catch (err) {
           alert(`Microphone permission denied or unavailable: ${err.message}`);
         }
       } else {
-        isRecording = false;
-        micIcon.textContent = '🎤';
-        micLabel.textContent = 'Speak';
-        micStatus.classList.add('hidden');
-        micBtn.className = 'px-4 py-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 font-semibold text-sm flex items-center justify-center space-x-1.5 transition';
-        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-          mediaRecorder.stop();
-        }
+        stopMicUiAndRecorder();
       }
     }
 
