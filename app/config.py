@@ -33,6 +33,16 @@ class Settings(BaseSettings):
     SESSION_TTL_MINUTES: int = 30
     SESSION_MAX_TURNS: int = 10
 
+    # Exotel Telephony Configuration (Phase 3)
+    EXOTEL_SAMPLE_RATE: int = 8000
+    EXOTEL_CHUNK_BYTES: int = 3200
+    EXOTEL_VAD_RMS_THRESHOLD: float = 450.0
+    EXOTEL_VAD_SILENCE_MS: int = 700
+    EXOTEL_VAD_MIN_SPEECH_MS: int = 300
+    EXOTEL_WELCOME_TEXT: str = (
+        "नमस्ते, रेलसाथी में आपका स्वागत है। कृपया अपनी ट्रेन का नंबर या नाम बताएं।"
+    )
+
     # Application Settings
     APP_NAME: str = "RailSaathi"
     APP_VERSION: str = "2.0.0-alpha"

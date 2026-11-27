@@ -34,6 +34,14 @@ from app.services.sarvam_tts_service import (
 )
 from app.services.sarvam_stt_service import SarvamSTTService
 from app.services.assistant_service import AssistantService
+from app.services.telephony_audio import (
+    SimpleEnergyVAD,
+    chunk_pcm_for_exotel,
+    compute_pcm16_rms,
+    pcm16_to_wav,
+    wav_to_pcm16,
+)
+from app.services.exotel_service import ExotelCallSession
 
 __all__ = [
     "TTLCache",
@@ -63,4 +71,10 @@ __all__ = [
     "SarvamTimeoutError",
     "SarvamAPIError",
     "AssistantService",
+    "SimpleEnergyVAD",
+    "chunk_pcm_for_exotel",
+    "compute_pcm16_rms",
+    "pcm16_to_wav",
+    "wav_to_pcm16",
+    "ExotelCallSession",
 ]
