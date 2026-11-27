@@ -1,0 +1,53 @@
+"""Configuration settings for RailSaathi."""
+
+from functools import lru_cache
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment variables or .env file."""
+
+    # RailRadar API Configuration
+    RAILRADAR_API_KEY: str = ""
+    RAILRADAR_BASE_URL: str = "https://api.railradar.in"
+    RAILRADAR_TIMEOUT_SECONDS: float = 10.0
+
+    # Google Gemini LLM Configuration (Phase 2)
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    GEMINI_TIMEOUT_SECONDS: float = 15.0
+
+    # Sarvam AI Text-to-Speech Configuration (Phase 2)
+    SARVAM_API_KEY: str = ""
+    SARVAM_BASE_URL: str = "https://api.sarvam.ai"
+    SARVAM_TTS_MODEL: str = "bulbul:v3"
+    SARVAM_TTS_SPEAKER: str = "priya"
+    SARVAM_TTS_SAMPLE_RATE: int = 22050
+    SARVAM_TTS_CODEC: str = "wav"
+    SARVAM_TIMEOUT_SECONDS: float = 15.0
+
+    # Data Freshness & Cache/Session Thresholds
+    STALE_DATA_THRESHOLD_MINUTES: int = 45
+    RAILRADAR_CACHE_TTL_SECONDS: int = 60
+    SESSION_TTL_MINUTES: int = 30
+    SESSION_MAX_TURNS: int = 10
+
+    # Application Settings
+    APP_NAME: str = "RailSaathi"
+    APP_VERSION: str = "2.0.0-alpha"
+    ENVIRONMENT: str = "development"
+    APP_HOST: str = "0.0.0.0"
+    APP_PORT: int = 8000
+    DEBUG: bool = False
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+
+@lru_cache()
+def get_settings() -> Settings:
+    """Return a cached singleton instance of Settings."""
+    return Settings()
