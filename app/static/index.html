@@ -121,17 +121,26 @@
             <span class="text-[11px] text-slate-500 font-medium block mb-1.5">Try caller questions & follow-ups:</span>
             <div class="flex flex-wrap gap-1.5 text-[11px]">
               <button onclick="setAiPrompt('15103 kahan hai?')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition">15103 kahan hai?</button>
-              <button onclick="setAiPrompt('Banaras kab pahunchegi?')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 transition">↳ Follow-up: Banaras kab pahunchegi?</button>
-              <button onclick="setAiPrompt('Kaunse platform par aayegi?')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition">↳ Follow-up: Platform?</button>
-              <button onclick="setAiPrompt('ट्रेन 12919 अभी कहाँ है और भोपाल कब आएगी?')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition">ट्रेन 12919 भोपाल कब आएगी?</button>
+              <button onclick="setAiPrompt('Banaras kab pahunchegi?')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 transition">↳ Banaras kab pahunchegi?</button>
+              <button onclick="setAiPrompt('Malwa Express Bhopal kab aayegi?')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition">Malwa Express (By Name)</button>
+              <button onclick="setAiPrompt('Gorakhpur se Banaras kaunsi train hai?')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition">Gorakhpur → Banaras Trains</button>
             </div>
           </div>
 
-          <button onclick="askAiAssistant()" id="ai-submit-btn"
-            class="w-full py-3 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-semibold text-sm flex items-center justify-center space-x-2 shadow-lg shadow-sky-600/30 transition">
-            <span id="ai-spinner" class="hidden animate-spin">◌</span>
-            <span id="ai-btn-label">Ask RailSaathi & Generate Sarvam Voice</span>
-          </button>
+          <div class="flex gap-2">
+            <button onclick="askAiAssistant()" id="ai-submit-btn"
+              class="flex-1 py-3 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-semibold text-sm flex items-center justify-center space-x-2 shadow-lg shadow-sky-600/30 transition">
+              <span id="ai-spinner" class="hidden animate-spin">◌</span>
+              <span id="ai-btn-label">Ask RailSaathi</span>
+            </button>
+            <button onclick="toggleMicRecording()" id="mic-btn"
+              class="px-4 py-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 font-semibold text-sm flex items-center justify-center space-x-1.5 transition"
+              title="Speak in Hindi, Hinglish, or English (Sarvam STT)">
+              <span id="mic-icon">🎤</span>
+              <span id="mic-label">Speak</span>
+            </button>
+          </div>
+          <p id="mic-status" class="hidden text-[11px] text-rose-400 font-medium text-center animate-pulse">Recording... Click Stop when finished speaking.</p>
         </div>
 
         <!-- TAB 2: DIRECT TRAIN LOOKUP -->
@@ -316,6 +325,31 @@
         </div>
       </div>
 
+      <!-- Trains Between Stations Card -->
+      <div id="between-card" class="hidden bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-6 shadow-xl space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div>
+            <span class="text-xs uppercase font-bold tracking-wider text-emerald-400">🛤️ Trains Between Stations</span>
+            <h3 id="between-title" class="text-lg font-bold text-white">-</h3>
+          </div>
+          <span id="between-count-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">0 Trains</span>
+        </div>
+        <div class="overflow-x-auto max-h-64 overflow-y-auto border border-slate-800 rounded-xl">
+          <table class="w-full text-left text-xs">
+            <thead class="text-[11px] text-slate-400 uppercase bg-slate-950 sticky top-0">
+              <tr>
+                <th class="py-2 px-3">Train</th>
+                <th class="py-2 px-3">Dep</th>
+                <th class="py-2 px-3">Arr</th>
+                <th class="py-2 px-3">Dur</th>
+                <th class="py-2 px-3">Action</th>
+              </tr>
+            </thead>
+            <tbody id="between-table-body" class="divide-y divide-slate-800/60 font-mono"></tbody>
+          </table>
+        </div>
+      </div>
+
       <!-- Train Telemetry Card -->
       <div id="telemetry-card" class="hidden bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
@@ -379,6 +413,9 @@
   <script>
     let currentSpokenText = '';
     let activeSessionId = null;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let isRecording = false;
     const audioPlayer = document.getElementById('sarvam-audio-player');
     const waveform = document.getElementById('waveform');
 
@@ -462,6 +499,156 @@
       document.getElementById('nlu-bar').classList.add('hidden');
     }
 
+    async function toggleMicRecording() {
+      const micBtn = document.getElementById('mic-btn');
+      const micIcon = document.getElementById('mic-icon');
+      const micLabel = document.getElementById('mic-label');
+      const micStatus = document.getElementById('mic-status');
+
+      if (!isRecording) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          alert('Microphone recording is not supported in this browser.');
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          recordedChunks = [];
+          mediaRecorder = new MediaRecorder(stream);
+          mediaRecorder.ondataavailable = (e) => {
+            if (e.data.size > 0) recordedChunks.push(e.data);
+          };
+          mediaRecorder.onstop = async () => {
+            stream.getTracks().forEach((t) => t.stop());
+            const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+            await sendVoiceQuery(blob);
+          };
+          mediaRecorder.start();
+          isRecording = true;
+          micIcon.textContent = '⏹️';
+          micLabel.textContent = 'Stop';
+          micStatus.classList.remove('hidden');
+          micBtn.className = 'px-4 py-3 rounded-xl bg-rose-600 text-white font-semibold text-sm flex items-center justify-center space-x-1.5 shadow-lg shadow-rose-600/30 transition';
+        } catch (err) {
+          alert(`Microphone permission denied or unavailable: ${err.message}`);
+        }
+      } else {
+        isRecording = false;
+        micIcon.textContent = '🎤';
+        micLabel.textContent = 'Speak';
+        micStatus.classList.add('hidden');
+        micBtn.className = 'px-4 py-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 font-semibold text-sm flex items-center justify-center space-x-1.5 transition';
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+          mediaRecorder.stop();
+        }
+      }
+    }
+
+    async function sendVoiceQuery(audioBlob) {
+      const btn = document.getElementById('ai-submit-btn');
+      const spinner = document.getElementById('ai-spinner');
+      const label = document.getElementById('ai-btn-label');
+      btn.disabled = true;
+      spinner.classList.remove('hidden');
+      label.textContent = 'Transcribing & Processing Voice...';
+
+      const form = new FormData();
+      form.append('file', audioBlob, 'mic_recording.webm');
+      form.append('include_audio', 'true');
+      form.append('speaker', document.getElementById('sarvam-speaker').value);
+      form.append('pace', document.getElementById('pace-slider').value);
+      if (activeSessionId) form.append('session_id', activeSessionId);
+      const langOverride = document.getElementById('sarvam-lang').value;
+      if (langOverride) form.append('language_override', langOverride);
+
+      try {
+        const res = await fetch('/api/assistant/voice', { method: 'POST', body: form });
+        const data = await res.json();
+        document.getElementById('json-viewer').textContent = JSON.stringify(data, null, 2);
+        if (!res.ok) {
+          alert(`Voice Error (${data.code || res.status}): ${data.error || 'Voice request failed'}\n${data.details || ''}`);
+          return;
+        }
+        document.getElementById('ai-text-input').value = data.user_text;
+        handleAssistantResponse(data, data.user_text);
+      } catch (err) {
+        alert(`Voice network error: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        spinner.classList.add('hidden');
+        label.textContent = 'Ask RailSaathi';
+      }
+    }
+
+    function handleAssistantResponse(data, spokenInputText) {
+      if (data.session_id) {
+        activeSessionId = data.session_id;
+        document.getElementById('session-id-label').textContent = activeSessionId.slice(0, 8);
+      }
+      appendChatMessage('user', spokenInputText);
+      appendChatMessage('assistant', data.reply_text);
+
+      const nluBar = document.getElementById('nlu-bar');
+      nluBar.classList.remove('hidden');
+      document.getElementById('nlu-intent').textContent = data.parsed_intent.intent;
+      document.getElementById('nlu-train').textContent = data.parsed_intent.train_number || data.parsed_intent.train_name_query || 'None';
+      document.getElementById('nlu-station').textContent = data.parsed_intent.target_station || 'None';
+      document.getElementById('nlu-lang').textContent = `${data.parsed_intent.detected_language} → ${data.language_code}`;
+
+      currentSpokenText = data.reply_text;
+      document.getElementById('voice-summary-text').textContent = data.reply_text;
+
+      // Render Trains Between Card if present
+      const betweenCard = document.getElementById('between-card');
+      if (data.trains_between_data) {
+        betweenCard.classList.remove('hidden');
+        const b = data.trains_between_data;
+        document.getElementById('between-title').textContent = `${b.from_station_name} (${b.from_station_code}) → ${b.to_station_name} (${b.to_station_code})`;
+        document.getElementById('between-count-badge').textContent = `${b.count} Train${b.count === 1 ? '' : 's'}`;
+        const tbody = document.getElementById('between-table-body');
+        tbody.innerHTML = '';
+        (b.trains || []).slice(0, 10).forEach((t) => {
+          const tr = document.createElement('tr');
+          const dur = t.duration_minutes ? `${Math.floor(t.duration_minutes / 60)}h ${t.duration_minutes % 60}m` : '-';
+          tr.innerHTML = `
+            <td class="py-2 px-3 text-white"><span class="text-sky-400 font-bold">${t.train_number}</span> ${t.train_name}</td>
+            <td class="py-2 px-3 text-emerald-400">${t.departure_time || '-'}</td>
+            <td class="py-2 px-3 text-amber-400">${t.arrival_time || '-'}</td>
+            <td class="py-2 px-3 text-slate-400">${dur}</td>
+            <td class="py-2 px-3"><button onclick="setAiPrompt('${t.train_number} ${b.to_station_code} kab pahunchegi?'); askAiAssistant();" class="px-2 py-0.5 rounded bg-sky-600/30 hover:bg-sky-600/50 text-sky-300 border border-sky-500/30">Track</button></td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } else {
+        betweenCard.classList.add('hidden');
+      }
+
+      if (data.train_data) {
+        renderTrainData(data.train_data, false);
+      } else {
+        document.getElementById('telemetry-card').classList.add('hidden');
+        document.getElementById('target-station-card').classList.add('hidden');
+        if (!data.trains_between_data) {
+          document.getElementById('source-tag').textContent = 'Source: Gemini NLU Clarification';
+          document.getElementById('freshness-badge').textContent = 'CONVERSATION';
+        } else {
+          document.getElementById('source-tag').textContent = 'Source: RailRadar Route Search';
+          document.getElementById('freshness-badge').textContent = 'SCHEDULE';
+        }
+      }
+
+      const ttsStatus = document.getElementById('tts-status-text');
+      if (data.tts_status === 'success' && data.audio_base64) {
+        ttsStatus.textContent = `Sarvam AI Ready (${data.language_code}, ${data.audio_format})`;
+        ttsStatus.className = 'text-emerald-400 font-semibold';
+        audioPlayer.src = `data:audio/${data.audio_format || 'wav'};base64,${data.audio_base64}`;
+        audioPlayer.play().catch(() => {});
+      } else {
+        audioPlayer.removeAttribute('src');
+        ttsStatus.textContent = `TTS ${data.tts_status}: ${data.tts_error || 'Audio disabled'}`;
+        ttsStatus.className = 'text-amber-400';
+      }
+    }
+
     async function askAiAssistant() {
       const text = document.getElementById('ai-text-input').value.trim();
       if (!text) return;
@@ -497,54 +684,13 @@
           alert(`Assistant Error (${data.code || res.status}): ${data.error || 'Request failed'}\n${data.details || ''}`);
           return;
         }
-
-        if (data.session_id) {
-          activeSessionId = data.session_id;
-          document.getElementById('session-id-label').textContent = activeSessionId.slice(0, 8);
-        }
-        appendChatMessage('user', text);
-        appendChatMessage('assistant', data.reply_text);
-
-        // Show Gemini NLU insight
-        const nluBar = document.getElementById('nlu-bar');
-        nluBar.classList.remove('hidden');
-        document.getElementById('nlu-intent').textContent = data.parsed_intent.intent;
-        document.getElementById('nlu-train').textContent = data.parsed_intent.train_number || 'None';
-        document.getElementById('nlu-station').textContent = data.parsed_intent.target_station || 'None';
-        document.getElementById('nlu-lang').textContent = `${data.parsed_intent.detected_language} → ${data.language_code}`;
-
-        // Spoken reply text
-        currentSpokenText = data.reply_text;
-        document.getElementById('voice-summary-text').textContent = data.reply_text;
-
-        // Render train card if available
-        if (data.train_data) {
-          renderTrainData(data.train_data, false);
-        } else {
-          document.getElementById('telemetry-card').classList.add('hidden');
-          document.getElementById('target-station-card').classList.add('hidden');
-          document.getElementById('source-tag').textContent = 'Source: Gemini NLU Clarification';
-          document.getElementById('freshness-badge').textContent = 'CONVERSATION';
-        }
-
-        // Play Sarvam AI audio if returned
-        const ttsStatus = document.getElementById('tts-status-text');
-        if (data.tts_status === 'success' && data.audio_base64) {
-          ttsStatus.textContent = `Sarvam AI Ready (${data.language_code}, ${data.audio_format})`;
-          ttsStatus.className = 'text-emerald-400 font-semibold';
-          audioPlayer.src = `data:audio/${data.audio_format || 'wav'};base64,${data.audio_base64}`;
-          audioPlayer.play().catch(() => {});
-        } else {
-          audioPlayer.removeAttribute('src');
-          ttsStatus.textContent = `TTS ${data.tts_status}: ${data.tts_error || 'Audio disabled'}`;
-          ttsStatus.className = 'text-amber-400';
-        }
+        handleAssistantResponse(data, text);
       } catch (err) {
         alert(`Network error: ${err.message}`);
       } finally {
         btn.disabled = false;
         spinner.classList.add('hidden');
-        label.textContent = 'Ask RailSaathi & Generate Sarvam Voice';
+        label.textContent = 'Ask RailSaathi';
       }
     }
 
@@ -560,6 +706,7 @@
         return;
       }
       document.getElementById('nlu-bar').classList.add('hidden');
+      document.getElementById('between-card').classList.add('hidden');
       renderTrainData(data, true);
     }
 
@@ -570,6 +717,7 @@
       const data = await res.json();
       document.getElementById('json-viewer').textContent = JSON.stringify(data, null, 2);
       document.getElementById('nlu-bar').classList.add('hidden');
+      document.getElementById('between-card').classList.add('hidden');
       renderTrainData(data, true);
     }
 
