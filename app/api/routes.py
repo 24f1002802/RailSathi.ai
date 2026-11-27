@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path as FilePath
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, File, Form, Path, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Path, Query, Request, UploadFile, WebSocket
 from fastapi.responses import FileResponse
 
 from app.config import Settings, get_settings
@@ -25,6 +25,7 @@ from app.models.train import (
 )
 from app.services.assistant_service import AssistantService
 from app.services.cache_service import get_railway_cache
+from app.services.exotel_service import ExotelCallSession
 from app.services.railway_service import RailwayService
 from app.services.sarvam_stt_service import SarvamSTTService
 from app.services.sarvam_tts_service import SarvamTTSService
@@ -345,3 +346,33 @@ async def get_live_train_status(
 ) -> LiveTrainResponse:
     """Endpoint to fetch live train details with optional destination station ETA."""
     return await service.get_live_train_status(train_number, target_station=station)
+
+
+@router.get(
+    "/api/telephony/exotel/endpoint",
+    summary="Exotel Dynamic WebSocket Endpoint",
+    description=(
+        "Returns the bidirectional WebSocket URL (`wss://.../api/telephony/exotel/stream`) "
+        "in the JSON format expected by Exotel's Voicebot Applet dynamic endpoint configuration."
+    ),
+)
+async def exotel_dynamic_endpoint(request: Request) -> dict:
+    """Return the WebSocket stream URL for Exotel Voicebot Applet."""
+    forwarded_proto = request.headers.get("x-forwarded-proto") or request.url.scheme
+    ws_scheme = "wss" if forwarded_proto == "https" else "ws"
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+    return {"url": f"{ws_scheme}://{host}/api/telephony/exotel/stream"}
+
+
+@router.websocket("/api/telephony/exotel/stream")
+async def exotel_voicebot_stream(websocket: WebSocket) -> None:
+    """Bidirectional WebSocket endpoint for Exotel Voicebot Applet phone calls."""
+    settings = get_settings()
+    override = websocket.app.dependency_overrides.get(get_assistant_service)
+    assistant_service = override() if override is not None else get_assistant_service(settings=settings)
+    session = ExotelCallSession(
+        websocket=websocket,
+        assistant_service=assistant_service,
+        settings=settings,
+    )
+    await session.run()
