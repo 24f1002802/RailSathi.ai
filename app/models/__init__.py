@@ -9,6 +9,10 @@ from app.models.train import (
     TargetStationStatus,
     JourneyOverview,
     LiveTrainResponse,
+    TrainSearchResult,
+    StationSearchResult,
+    TrainBetweenItem,
+    TrainsBetweenResponse,
 )
 from app.models.assistant import (
     ParsedTrainIntent,
@@ -16,6 +20,7 @@ from app.models.assistant import (
     AssistantQueryResponse,
     TTSRequest,
     TTSResponse,
+    STTResponse,
 )
 
 __all__ = [
@@ -28,9 +33,14 @@ __all__ = [
     "TargetStationStatus",
     "JourneyOverview",
     "LiveTrainResponse",
+    "TrainSearchResult",
+    "StationSearchResult",
+    "TrainBetweenItem",
+    "TrainsBetweenResponse",
     "ParsedTrainIntent",
     "AssistantQueryRequest",
     "AssistantQueryResponse",
     "TTSRequest",
     "TTSResponse",
+    "STTResponse",
 ]

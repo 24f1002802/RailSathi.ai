@@ -170,3 +170,50 @@ class LiveTrainResponse(BaseModel):
     raw_data_summary: Optional[Dict[str, Any]] = Field(
         None, description="Selected raw telemetry context for debugging or agent reasoning"
     )
+
+
+class TrainSearchResult(BaseModel):
+    """Train lookup item returned by RailRadar search."""
+
+    train_number: str = Field(..., description="5-digit train number")
+    train_name: str = Field(..., description="Train name")
+    source_code: Optional[str] = Field(None, description="Origin station code")
+    source_name: Optional[str] = Field(None, description="Origin station name")
+    destination_code: Optional[str] = Field(None, description="Destination station code")
+    destination_name: Optional[str] = Field(None, description="Destination station name")
+    run_days: List[str] = Field(default_factory=list, description="Days of week the train operates")
+
+
+class StationSearchResult(BaseModel):
+    """Station lookup item returned by RailRadar search."""
+
+    station_code: str = Field(..., description="IR station code (e.g. GKP, BNRS)")
+    station_name: str = Field(..., description="Official station name")
+    popularity: Optional[int] = Field(None, description="Station traffic rank/popularity")
+
+
+class TrainBetweenItem(BaseModel):
+    """Summary of a train operating between two stations."""
+
+    train_number: str = Field(..., description="Train number")
+    train_name: str = Field(..., description="Train name")
+    train_type: Optional[str] = Field(None, description="Train category/type")
+    departure_time: Optional[str] = Field(None, description="Departure from origin station")
+    arrival_time: Optional[str] = Field(None, description="Arrival at destination station")
+    duration_minutes: Optional[int] = Field(None, description="Travel duration in minutes")
+    distance_km: Optional[float] = Field(None, description="Route distance in km")
+    halts_between: Optional[int] = Field(None, description="Intermediate halts count")
+    run_days: List[str] = Field(default_factory=list, description="Running days")
+    live_status_type: Optional[str] = Field(None, description="Live running status summary if requested")
+
+
+class TrainsBetweenResponse(BaseModel):
+    """List of trains operating between an origin and destination station."""
+
+    from_station_code: str = Field(..., description="Origin station code")
+    from_station_name: str = Field(..., description="Origin station name")
+    to_station_code: str = Field(..., description="Destination station code")
+    to_station_name: str = Field(..., description="Destination station name")
+    count: int = Field(0, description="Number of direct trains found")
+    trains: List[TrainBetweenItem] = Field(default_factory=list, description="Matching trains")
+    voice_summary: str = Field(..., description="Concise summary of available trains")

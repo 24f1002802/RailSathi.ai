@@ -14,7 +14,11 @@ from app.models.train import (
     LiveTrainResponse,
     LocationInfo,
     StationInfo,
+    StationSearchResult,
     TargetStationStatus,
+    TrainBetweenItem,
+    TrainsBetweenResponse,
+    TrainSearchResult,
 )
 from app.services.cache_service import TTLCache
 
@@ -123,33 +127,21 @@ class RailwayService:
             )
         return cleaned
 
-    async def get_live_train_status(
-        self, train_number: str, target_station: Optional[str] = None
-    ) -> LiveTrainResponse:
-        """Retrieve and process live status for a given train number.
-
-        Args:
-            train_number: 4 or 5 digit Indian Railways train number.
-            target_station: Optional station code or name queried by user to calculate ETA.
-
-        Returns:
-            LiveTrainResponse with normalized live data, destination ETA, and voice summary.
-        """
-        valid_number = self.validate_train_number(train_number)
-
-        cache_key = f"live:{valid_number}"
-        if self.cache is not None:
+    async def _request_json(
+        self,
+        url: str,
+        params: Optional[Dict[str, Any]] = None,
+        cache_key: Optional[str] = None,
+        cache_ttl: Optional[int] = None,
+        not_found_message: str = "Requested railway resource not found.",
+    ) -> Tuple[Dict[str, Any], bool]:
+        """Shared async GET helper with TTL caching and unified RailRadar error handling."""
+        if cache_key and self.cache is not None:
             cached_payload = self.cache.get(cache_key)
             if cached_payload is not None:
-                logger.info("Cache hit for train %s", valid_number)
-                return self._parse_train_payload(
-                    cached_payload,
-                    valid_number,
-                    target_station=target_station,
-                    cache_hit=True,
-                )
+                logger.info("Cache hit for %s", cache_key)
+                return cached_payload, True
 
-        endpoint = f"{self.base_url}/v1/trains/{valid_number}/live"
         headers = {
             "Accept": "application/json",
             "User-Agent": f"{self.settings.APP_NAME}/{self.settings.APP_VERSION}",
@@ -159,23 +151,213 @@ class RailwayService:
 
         try:
             if self.client is not None:
-                response = await self.client.get(endpoint, headers=headers, timeout=self.timeout)
+                response = await self.client.get(url, params=params, headers=headers, timeout=self.timeout)
             else:
                 async with httpx.AsyncClient() as client:
-                    response = await client.get(endpoint, headers=headers, timeout=self.timeout)
-
+                    response = await client.get(url, params=params, headers=headers, timeout=self.timeout)
         except httpx.TimeoutException as exc:
-            logger.error("Timeout connecting to RailRadar for train %s: %s", valid_number, exc)
-            raise UpstreamTimeoutError(
-                f"RailRadar API timed out while fetching status for train {valid_number}."
-            ) from exc
+            logger.error("Timeout contacting RailRadar (%s): %s", url, exc)
+            raise UpstreamTimeoutError("RailRadar API timed out while fetching railway information.") from exc
         except httpx.RequestError as exc:
-            logger.error("Network error connecting to RailRadar for train %s: %s", valid_number, exc)
+            logger.error("Network error contacting RailRadar (%s): %s", url, exc)
             raise UpstreamAPIError(
                 f"Network communication failure while contacting RailRadar API: {str(exc)}"
             ) from exc
 
-        return self._handle_response(response, valid_number, target_station=target_station)
+        status = response.status_code
+        if status == 200:
+            try:
+                payload = response.json()
+            except Exception as exc:
+                raise UpstreamAPIError("Invalid JSON returned by upstream Railway API.") from exc
+            if cache_key and self.cache is not None and payload.get("success") is not False:
+                self.cache.set(cache_key, payload, ttl_seconds=cache_ttl)
+            return payload, False
+        elif status == 400:
+            raise InvalidTrainNumberError(f"RailRadar rejected request parameters: {response.text}")
+        elif status in (401, 403):
+            raise AuthenticationError(
+                "RailRadar API authentication failed. Please configure a valid RAILRADAR_API_KEY in .env."
+            )
+        elif status == 404:
+            raise TrainNotFoundError(not_found_message)
+        elif status == 429:
+            retry_after_header = response.headers.get("Retry-After")
+            retry_after = int(retry_after_header) if retry_after_header and retry_after_header.isdigit() else None
+            raise RateLimitExceededError(
+                "RailRadar API request rate limit exceeded. Please try again shortly.",
+                retry_after=retry_after,
+            )
+        elif status >= 500:
+            raise UpstreamAPIError(f"RailRadar upstream service unavailable (HTTP {status}).")
+        else:
+            raise UpstreamAPIError(f"Unexpected response HTTP {status} from RailRadar API.")
+
+    async def search_trains(self, query: str, limit: int = 5) -> List[TrainSearchResult]:
+        """Search Indian Railways trains by name or partial number via RailRadar lookup."""
+        cleaned = query.strip()
+        if not cleaned:
+            return []
+
+        url = f"{self.base_url}/v1/lookup/search/trains"
+        payload, _ = await self._request_json(
+            url,
+            params={"q": cleaned, "limit": limit},
+            cache_key=f"search:trains:{cleaned.lower()}:{limit}",
+            cache_ttl=300,
+        )
+        items = payload.get("data") or []
+        results: List[TrainSearchResult] = []
+        for item in items:
+            if not isinstance(item, dict) or not item.get("number"):
+                continue
+            results.append(
+                TrainSearchResult(
+                    train_number=str(item["number"]),
+                    train_name=str(item.get("name") or f"Train {item['number']}"),
+                    source_code=item.get("source"),
+                    source_name=item.get("sourceName"),
+                    destination_code=item.get("dest"),
+                    destination_name=item.get("destName") or item.get("destination"),
+                    run_days=item.get("runDays") or [],
+                )
+            )
+        return results
+
+    async def search_stations(self, query: str, limit: int = 5) -> List[StationSearchResult]:
+        """Search Indian Railways stations by city, name, or code via RailRadar lookup."""
+        cleaned = query.strip()
+        if not cleaned:
+            return []
+
+        url = f"{self.base_url}/v1/lookup/search/stations"
+        payload, _ = await self._request_json(
+            url,
+            params={"q": cleaned, "limit": limit},
+            cache_key=f"search:stations:{cleaned.lower()}:{limit}",
+            cache_ttl=600,
+        )
+        items = payload.get("data") or []
+        results: List[StationSearchResult] = []
+        for item in items:
+            if not isinstance(item, dict) or not item.get("code"):
+                continue
+            results.append(
+                StationSearchResult(
+                    station_code=str(item["code"]).upper(),
+                    station_name=str(item.get("name") or item["code"]),
+                    popularity=item.get("popularity"),
+                )
+            )
+        return results
+
+    async def _resolve_station_code(self, station_or_city: str) -> str:
+        """Resolve a station name or city (e.g. 'Gorakhpur') to its IR code ('GKP')."""
+        cleaned = station_or_city.strip()
+        if 2 <= len(cleaned) <= 5 and cleaned.isupper() and cleaned.isalpha():
+            return cleaned
+        matches = await self.search_stations(cleaned, limit=1)
+        if matches:
+            return matches[0].station_code
+        return cleaned.upper()
+
+    async def get_trains_between(
+        self,
+        from_query: str,
+        to_query: str,
+        live: bool = True,
+        metro: bool = True,
+    ) -> TrainsBetweenResponse:
+        """Find trains running between two stations (accepting names or station codes)."""
+        from_code = await self._resolve_station_code(from_query)
+        to_code = await self._resolve_station_code(to_query)
+
+        if from_code == to_code:
+            raise InvalidTrainNumberError(
+                f"Origin and destination stations cannot be the same ('{from_code}')."
+            )
+
+        url = f"{self.base_url}/v1/trains/between/{from_code}/{to_code}"
+        payload, _ = await self._request_json(
+            url,
+            params={"live": str(live).lower(), "metro": str(metro).lower()},
+            cache_key=f"between:{from_code}:{to_code}:{live}:{metro}",
+            cache_ttl=self.settings.RAILRADAR_CACHE_TTL_SECONDS,
+            not_found_message=f"Could not find station pair '{from_code}' to '{to_code}'.",
+        )
+
+        data = payload.get("data") or {}
+        from_obj = data.get("from") or {}
+        to_obj = data.get("to") or {}
+        from_name = str(from_obj.get("name") or from_code)
+        to_name = str(to_obj.get("name") or to_code)
+        raw_trains = data.get("trains") or []
+
+        parsed_trains: List[TrainBetweenItem] = []
+        for entry in raw_trains:
+            if not isinstance(entry, dict):
+                continue
+            tr = entry.get("train") or entry
+            fr = entry.get("from") or {}
+            to_st = entry.get("to") or {}
+            live_obj = entry.get("live") or {}
+
+            num = str(tr.get("number") or tr.get("trainNumber") or "")
+            if not num:
+                continue
+            parsed_trains.append(
+                TrainBetweenItem(
+                    train_number=num,
+                    train_name=str(tr.get("name") or tr.get("trainName") or f"Train {num}"),
+                    train_type=tr.get("type"),
+                    departure_time=fr.get("departure") or entry.get("departureTime"),
+                    arrival_time=to_st.get("arrival") or entry.get("arrivalTime"),
+                    duration_minutes=entry.get("duration") if isinstance(entry.get("duration"), int) else None,
+                    distance_km=float(entry["distance"]) if entry.get("distance") is not None else None,
+                    halts_between=entry.get("totalHaltsBetween"),
+                    run_days=tr.get("runDays") or [],
+                    live_status_type=live_obj.get("type") if isinstance(live_obj, dict) else None,
+                )
+            )
+
+        if parsed_trains:
+            top = parsed_trains[0]
+            dep_str = f" departing at {top.departure_time}" if top.departure_time else ""
+            voice_summary = (
+                f"Found {len(parsed_trains)} trains between {from_name} and {to_name}. "
+                f"One option is {top.train_number} {top.train_name}{dep_str}."
+            )
+        else:
+            voice_summary = f"No direct trains found between {from_name} and {to_name}."
+
+        return TrainsBetweenResponse(
+            from_station_code=str(from_obj.get("code") or from_code),
+            from_station_name=from_name,
+            to_station_code=str(to_obj.get("code") or to_code),
+            to_station_name=to_name,
+            count=len(parsed_trains),
+            trains=parsed_trains,
+            voice_summary=voice_summary,
+        )
+
+    async def get_live_train_status(
+        self, train_number: str, target_station: Optional[str] = None
+    ) -> LiveTrainResponse:
+        """Retrieve and process live status for a given train number."""
+        valid_number = self.validate_train_number(train_number)
+        url = f"{self.base_url}/v1/trains/{valid_number}/live"
+        payload, cache_hit = await self._request_json(
+            url,
+            cache_key=f"live:{valid_number}",
+            cache_ttl=self.settings.RAILRADAR_CACHE_TTL_SECONDS,
+            not_found_message=f"Train {valid_number} not found or no live telemetry available for today's run.",
+        )
+        return self._parse_train_payload(
+            payload,
+            valid_number,
+            target_station=target_station,
+            cache_hit=cache_hit,
+        )
 
     def get_simulated_scenario(
         self, scenario: str, target_station: Optional[str] = None
