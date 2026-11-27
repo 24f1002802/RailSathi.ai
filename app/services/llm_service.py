@@ -1,0 +1,265 @@
+"""Google Gemini LLM service for understanding user queries and generating spoken railway replies."""
+
+import json
+import logging
+from typing import Any, Optional
+
+from google import genai
+from google.genai import types
+
+from app.config import Settings, get_settings
+from app.models.assistant import ParsedTrainIntent
+from app.models.train import LiveTrainResponse
+from app.services.session_service import SessionContext
+
+logger = logging.getLogger(__name__)
+
+
+class LLMServiceError(Exception):
+    """Base exception for LLM service errors."""
+
+    def __init__(self, message: str, code: str = "LLM_SERVICE_ERROR"):
+        super().__init__(message)
+        self.message = message
+        self.code = code
+
+
+class LLMConfigurationError(LLMServiceError):
+    """Raised when GEMINI_API_KEY is missing or empty."""
+
+    def __init__(self, message: str = "GEMINI_API_KEY is not configured in .env."):
+        super().__init__(message, code="LLM_NOT_CONFIGURED")
+
+
+class LLMUpstreamError(LLMServiceError):
+    """Raised when Gemini API returns an error or times out."""
+
+    def __init__(self, message: str = "Gemini LLM request failed."):
+        super().__init__(message, code="LLM_UPSTREAM_ERROR")
+
+
+NLU_SYSTEM_INSTRUCTION = """You are RailSaathi's Natural Language Understanding (NLU) module for Indian Railways queries.
+Users will ask questions in Hindi, Hinglish (Hindi written in Latin script), or English.
+
+Your task is to extract structured intent from the user's text:
+1. intent:
+   - "station_eta": User asks when a train will reach a specific station (e.g., "15103 Banaras kab pahunchegi?", "When will 12919 reach Bhopal?").
+   - "live_status": User asks general running status / location / delay of a train without a specific target station (e.g., "12919 kahan hai?", "Where is train 15103?").
+   - "clarification_needed": User asks about a train without providing a 4 or 5-digit train number (e.g., "Malwa Express kahan hai?" or "Where is my train?"). NEVER guess or invent a train number from memory!
+   - "unsupported": Query is completely unrelated to Indian Railways or trains.
+2. train_number: Extract the exact 4 or 5-digit train number if provided (including spoken digits converted to digits). Set null if not provided. NEVER invent or hallucinate a train number.
+3. target_station: Extract the target station code (e.g., "BPL", "BNRS", "MTJ") or station name (e.g., "Bhopal", "Banaras", "Mathura", "Gorakhpur") if mentioned. Set null if none.
+4. MULTI-TURN FOLLOW-UPS: If SESSION_CONTEXT is provided and the user asks a follow-up question WITHOUT repeating the train number (e.g., "Aur Banaras kab pahunchegi?", "Platform kaunsa hai?", "Kitna late hai?"), carry forward active_train_number from SESSION_CONTEXT! Similarly, if the user asks about platform/timing without naming a station and active_target_station is set, carry forward active_target_station. If the user names a NEW train number, replace the previous one.
+5. detected_language: "hi" (pure/Devanagari Hindi), "hinglish" (Hindi words in Latin script / mixed), or "en" (English).
+6. tts_language_code: "hi-IN" if detected_language is "hi" or "hinglish", otherwise "en-IN".
+7. clarification_question: If intent is "clarification_needed" or "unsupported", write a polite 1-sentence clarification in the user's detected language asking for the 5-digit train number.
+"""
+
+REPLY_SYSTEM_INSTRUCTION = """You are RailSaathi, a polite, helpful, voice-first Indian Railway AI assistant speaking to a passenger.
+
+STRICT RULES:
+1. ZERO HALLUCINATION: Use ONLY facts explicitly present in VERIFIED_RAILWAY_DATA. Never invent station names, platform numbers, arrival times, speeds, or delays. If a field is missing or null, omit it or say it is unavailable.
+2. DATA FRESHNESS TRANSPARENCY:
+   - If data_freshness is "STALE", explicitly warn the user that the tracking update is old (over 45 minutes ago).
+   - If running_status is "Not Started Yet" or data_freshness is "ESTIMATED", clearly convey that it is based on scheduled/estimated data or has not departed yet.
+3. LANGUAGE & TTS STYLE:
+   - Output PLAIN SPOKEN TEXT ONLY suitable for Sarvam AI Text-to-Speech.
+   - NO markdown formatting (*, **, #, bullets), NO emojis, NO URLs.
+   - Keep it natural, warm, and concise (2 to 4 short sentences).
+   - If detected_language is "hi" or "hinglish": Respond in natural spoken Hindi using Devanagari script (e.g., "नमस्ते, ट्रेन 15103 बनारस इंटरसिटी एक्सप्रेस..."). Keep station names and numbers clear and easy to pronounce.
+   - If detected_language is "en": Respond in clear, polite Indian English.
+"""
+
+
+class LLMService:
+    """Async wrapper over Google Gemini (`google-genai`) for NLU and grounded voice replies."""
+
+    FALLBACK_MODELS = (
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash",
+        "gemini-3.1-flash-lite",
+        "gemini-3.8-flash",
+    )
+
+    def __init__(
+        self,
+        settings: Optional[Settings] = None,
+        client: Optional[Any] = None,
+    ):
+        self.settings = settings or get_settings()
+        self._client = client
+        self.model = self.settings.GEMINI_MODEL
+
+    def _get_client(self) -> Any:
+        """Return injected client or initialize a Gemini client from settings."""
+        if self._client is not None:
+            return self._client
+        if not self.settings.GEMINI_API_KEY or not self.settings.GEMINI_API_KEY.strip():
+            raise LLMConfigurationError(
+                "GEMINI_API_KEY is not configured. Please add your Gemini API key to .env."
+            )
+        timeout_ms = int(self.settings.GEMINI_TIMEOUT_SECONDS * 1000)
+        self._client = genai.Client(
+            api_key=self.settings.GEMINI_API_KEY.strip(),
+            http_options=types.HttpOptions(
+                timeout=timeout_ms,
+                retry_options=types.HttpRetryOptions(attempts=1),
+            ),
+        )
+        return self._client
+
+    def _candidate_models(self) -> list[str]:
+        """Ordered unique model list starting with configured GEMINI_MODEL."""
+        seen = set()
+        models = []
+        for m in (self.model, *self.FALLBACK_MODELS):
+            if m and m not in seen:
+                seen.add(m)
+                models.append(m)
+        return models
+
+    async def _generate_with_fallback(self, contents: str, config: types.GenerateContentConfig) -> Any:
+        """Try primary model and automatically fail over on 404/503/429 model-availability errors."""
+        client = self._get_client()
+        last_exc: Optional[Exception] = None
+
+        for model_name in self._candidate_models():
+            try:
+                return await client.aio.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=config,
+                )
+            except Exception as exc:
+                last_exc = exc
+                err_str = str(exc).upper()
+                is_retryable_model_err = any(
+                    code in err_str
+                    for code in (
+                        "503",
+                        "UNAVAILABLE",
+                        "504",
+                        "DEADLINE_EXCEEDED",
+                        "TIMEOUT",
+                        "404",
+                        "NOT_FOUND",
+                        "429",
+                        "RESOURCE_EXHAUSTED",
+                    )
+                )
+                if is_retryable_model_err:
+                    logger.warning("Gemini model '%s' unavailable (%s); trying next fallback.", model_name, str(exc)[:120])
+                    continue
+                raise
+
+        assert last_exc is not None
+        raise last_exc
+
+    async def parse_user_query(
+        self,
+        user_text: str,
+        session_context: Optional[SessionContext] = None,
+    ) -> ParsedTrainIntent:
+        """Extract train number, target station, intent, and language from natural text."""
+        nlu_input = user_text
+        if session_context and (session_context.last_train_number or session_context.history):
+            ctx_payload = {
+                "active_train_number": session_context.last_train_number,
+                "active_target_station": session_context.last_target_station,
+                "recent_turns": [
+                    {"role": t.role, "text": t.text} for t in session_context.history[-4:]
+                ],
+                "current_user_message": user_text,
+            }
+            nlu_input = "SESSION_CONTEXT:\n" + json.dumps(ctx_payload, ensure_ascii=False)
+
+        try:
+            response = await self._generate_with_fallback(
+                contents=nlu_input,
+                config=types.GenerateContentConfig(
+                    system_instruction=NLU_SYSTEM_INSTRUCTION,
+                    response_mime_type="application/json",
+                    response_schema=ParsedTrainIntent,
+                    temperature=0.1,
+                ),
+            )
+        except LLMServiceError:
+            raise
+        except Exception as exc:
+            logger.error("Gemini NLU error: %s", exc)
+            raise LLMUpstreamError(f"Failed to understand user query via Gemini: {str(exc)}") from exc
+
+        if getattr(response, "parsed", None) is not None:
+            if isinstance(response.parsed, ParsedTrainIntent):
+                return response.parsed
+            return ParsedTrainIntent.model_validate(response.parsed)
+
+        if getattr(response, "text", None):
+            try:
+                return ParsedTrainIntent.model_validate_json(response.text)
+            except Exception as exc:
+                logger.error("Failed to parse Gemini structured output JSON: %s", exc)
+                raise LLMUpstreamError("Gemini returned malformed structured intent.") from exc
+
+        raise LLMUpstreamError("Gemini returned an empty response during intent extraction.")
+
+    async def generate_spoken_reply(
+        self,
+        user_text: str,
+        parsed_intent: ParsedTrainIntent,
+        train_data: Optional[LiveTrainResponse] = None,
+        error_message: Optional[str] = None,
+        session_context: Optional[SessionContext] = None,
+    ) -> str:
+        """Generate a factual, TTS-ready conversational reply grounded strictly in railway data."""
+        # For clarification or unsupported queries without railway data, return clean prompt
+        if train_data is None and error_message is None and parsed_intent.clarification_question:
+            return parsed_intent.clarification_question
+
+        # Build lean verified context payload for Gemini
+        verified_context: dict[str, Any] = {
+            "user_query": user_text,
+            "detected_language": parsed_intent.detected_language,
+            "intent": parsed_intent.intent,
+        }
+        if session_context and session_context.history:
+            verified_context["recent_conversation"] = [
+                {"role": t.role, "text": t.text} for t in session_context.history[-4:]
+            ]
+
+        if train_data is not None:
+            # Exclude huge full route array; keep target_station + immediate upcoming halts
+            data_dict = train_data.model_dump(exclude={"all_stations", "raw_data_summary"})
+            data_dict["upcoming_stations"] = data_dict.get("upcoming_stations", [])[:5]
+            verified_context["VERIFIED_RAILWAY_DATA"] = data_dict
+
+        if error_message:
+            verified_context["ERROR_CONTEXT"] = error_message
+
+        prompt = (
+            "Generate a concise, polite spoken response for the caller based strictly on this verified JSON context:\n"
+            + json.dumps(verified_context, ensure_ascii=False, indent=2)
+        )
+
+        try:
+            response = await self._generate_with_fallback(
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=REPLY_SYSTEM_INSTRUCTION,
+                    temperature=0.2,
+                ),
+            )
+        except LLMServiceError:
+            raise
+        except Exception as exc:
+            logger.error("Gemini reply generation error: %s", exc)
+            raise LLMUpstreamError(f"Failed to generate conversational reply via Gemini: {str(exc)}") from exc
+
+        reply_text = (getattr(response, "text", None) or "").strip()
+        if not reply_text:
+            if train_data is not None:
+                return train_data.voice_summary
+            raise LLMUpstreamError("Gemini returned an empty spoken reply.")
+
+        # Strip accidental markdown formatting just in case
+        return reply_text.replace("**", "").replace("*", "").replace("#", "").strip()
