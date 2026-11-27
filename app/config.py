@@ -17,13 +17,14 @@ class Settings(BaseSettings):
     GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     GEMINI_TIMEOUT_SECONDS: float = 15.0
 
-    # Sarvam AI Text-to-Speech Configuration (Phase 2)
+    # Sarvam AI Speech Configuration (Phase 2)
     SARVAM_API_KEY: str = ""
     SARVAM_BASE_URL: str = "https://api.sarvam.ai"
     SARVAM_TTS_MODEL: str = "bulbul:v3"
     SARVAM_TTS_SPEAKER: str = "priya"
     SARVAM_TTS_SAMPLE_RATE: int = 22050
     SARVAM_TTS_CODEC: str = "wav"
+    SARVAM_STT_MODEL: str = "saaras:v4"
     SARVAM_TIMEOUT_SECONDS: float = 15.0
 
     # Data Freshness & Cache/Session Thresholds

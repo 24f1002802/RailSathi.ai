@@ -2,14 +2,14 @@
 
 import json
 import logging
-from typing import Any, Optional
+from typing import Any, List, Optional
 
 from google import genai
 from google.genai import types
 
 from app.config import Settings, get_settings
 from app.models.assistant import ParsedTrainIntent
-from app.models.train import LiveTrainResponse
+from app.models.train import LiveTrainResponse, TrainSearchResult, TrainsBetweenResponse
 from app.services.session_service import SessionContext
 
 logger = logging.getLogger(__name__)
@@ -43,30 +43,35 @@ Users will ask questions in Hindi, Hinglish (Hindi written in Latin script), or 
 
 Your task is to extract structured intent from the user's text:
 1. intent:
-   - "station_eta": User asks when a train will reach a specific station (e.g., "15103 Banaras kab pahunchegi?", "When will 12919 reach Bhopal?").
-   - "live_status": User asks general running status / location / delay of a train without a specific target station (e.g., "12919 kahan hai?", "Where is train 15103?").
-   - "clarification_needed": User asks about a train without providing a 4 or 5-digit train number (e.g., "Malwa Express kahan hai?" or "Where is my train?"). NEVER guess or invent a train number from memory!
+   - "station_eta": User asks when a train (identified by number) will reach a specific station (e.g., "15103 Banaras kab pahunchegi?", "When will 12919 reach Bhopal?").
+   - "live_status": User asks general running status / location / delay of a train by number without a specific target station (e.g., "12919 kahan hai?", "Where is train 15103?").
+   - "train_name_lookup": User mentions a train by NAME without giving its 4 or 5-digit number (e.g., "Malwa Express kahan hai?", "Banaras Intercity Bhopal kab aayegi?", "Where is Mumbai Rajdhani?"). Extract train_name_query and optional target_station!
+   - "trains_between": User asks which trains run between two cities or stations (e.g., "Gorakhpur se Banaras kaunsi train hai?", "Trains from Delhi to Bhopal"). Extract origin_station and target_station!
+   - "clarification_needed": User asks about a train without giving a train number, train name, OR origin+destination route (e.g., "Meri train kahan hai?"). NEVER guess or invent a train number!
    - "unsupported": Query is completely unrelated to Indian Railways or trains.
 2. train_number: Extract the exact 4 or 5-digit train number if provided (including spoken digits converted to digits). Set null if not provided. NEVER invent or hallucinate a train number.
-3. target_station: Extract the target station code (e.g., "BPL", "BNRS", "MTJ") or station name (e.g., "Bhopal", "Banaras", "Mathura", "Gorakhpur") if mentioned. Set null if none.
-4. MULTI-TURN FOLLOW-UPS: If SESSION_CONTEXT is provided and the user asks a follow-up question WITHOUT repeating the train number (e.g., "Aur Banaras kab pahunchegi?", "Platform kaunsa hai?", "Kitna late hai?"), carry forward active_train_number from SESSION_CONTEXT! Similarly, if the user asks about platform/timing without naming a station and active_target_station is set, carry forward active_target_station. If the user names a NEW train number, replace the previous one.
-5. detected_language: "hi" (pure/Devanagari Hindi), "hinglish" (Hindi words in Latin script / mixed), or "en" (English).
-6. tts_language_code: "hi-IN" if detected_language is "hi" or "hinglish", otherwise "en-IN".
-7. clarification_question: If intent is "clarification_needed" or "unsupported", write a polite 1-sentence clarification in the user's detected language asking for the 5-digit train number.
+3. train_name_query: Extract the train name if user didn't give a number (e.g., "Malwa Express", "Banaras InterCity", "Mumbai Rajdhani"). Set null if train_number is already given or no train name is mentioned.
+4. origin_station: Extract the source/origin city or station ONLY when user asks for trains between two stations (e.g. "Gorakhpur" in "Gorakhpur se Banaras"). Set null otherwise.
+5. target_station: Extract the destination/target station code (e.g., "BPL", "BNRS", "MTJ") or station name (e.g., "Bhopal", "Banaras", "Mathura", "Gorakhpur") if mentioned. Set null if none.
+6. MULTI-TURN FOLLOW-UPS: If SESSION_CONTEXT is provided and the user asks a follow-up question WITHOUT repeating the train number (e.g., "Aur Banaras kab pahunchegi?", "Platform kaunsa hai?", "Kitna late hai?"), carry forward active_train_number from SESSION_CONTEXT! Similarly, if the user asks about platform/timing without naming a station and active_target_station is set, carry forward active_target_station. If the user names a NEW train number or train name or route, replace the previous one.
+7. detected_language: "hi" (pure/Devanagari Hindi), "hinglish" (Hindi words in Latin script / mixed), or "en" (English).
+8. tts_language_code: "hi-IN" if detected_language is "hi" or "hinglish", otherwise "en-IN".
+9. clarification_question: If intent is "clarification_needed" or "unsupported", write a polite 1-sentence clarification in the user's detected language asking for the 5-digit train number or train name.
 """
 
 REPLY_SYSTEM_INSTRUCTION = """You are RailSaathi, a polite, helpful, voice-first Indian Railway AI assistant speaking to a passenger.
 
 STRICT RULES:
-1. ZERO HALLUCINATION: Use ONLY facts explicitly present in VERIFIED_RAILWAY_DATA. Never invent station names, platform numbers, arrival times, speeds, or delays. If a field is missing or null, omit it or say it is unavailable.
+1. ZERO HALLUCINATION: Use ONLY facts explicitly present in VERIFIED_RAILWAY_DATA (or VERIFIED_TRAINS_BETWEEN / MATCHED_TRAINS). Never invent station names, platform numbers, arrival times, speeds, or delays. If a field is missing or null, omit it or say it is unavailable.
 2. DATA FRESHNESS TRANSPARENCY:
    - If data_freshness is "STALE", explicitly warn the user that the tracking update is old (over 45 minutes ago).
    - If running_status is "Not Started Yet" or data_freshness is "ESTIMATED", clearly convey that it is based on scheduled/estimated data or has not departed yet.
-3. LANGUAGE & TTS STYLE:
+3. VOICE & PRONUNCIATION STYLE (FOR SARVAM TTS):
    - Output PLAIN SPOKEN TEXT ONLY suitable for Sarvam AI Text-to-Speech.
    - NO markdown formatting (*, **, #, bullets), NO emojis, NO URLs.
-   - Keep it natural, warm, and concise (2 to 4 short sentences).
-   - If detected_language is "hi" or "hinglish": Respond in natural spoken Hindi using Devanagari script (e.g., "नमस्ते, ट्रेन 15103 बनारस इंटरसिटी एक्सप्रेस..."). Keep station names and numbers clear and easy to pronounce.
+   - TRAIN NUMBER PRONUNCIATION: Always format 4/5-digit train numbers spaced digit-by-digit or in short pairs so TTS never reads them as large currency/lakh numbers! For example, write "ट्रेन नंबर 1 5 1 0 3" (or "train 1 5 1 0 3"), NEVER "पंद्रह हज़ार एक सौ तीन".
+   - Keep responses natural, warm, and concise (2 to 4 short sentences; for trains_between list top 2-3 options concisely).
+   - If detected_language is "hi" or "hinglish": Respond in natural spoken Hindi using Devanagari script (e.g., "नमस्ते, ट्रेन नंबर 1 5 1 0 3 बनारस इंटरसिटी एक्सप्रेस...").
    - If detected_language is "en": Respond in clear, polite Indian English.
 """
 
@@ -210,10 +215,18 @@ class LLMService:
         train_data: Optional[LiveTrainResponse] = None,
         error_message: Optional[str] = None,
         session_context: Optional[SessionContext] = None,
+        trains_between_data: Optional[TrainsBetweenResponse] = None,
+        matched_trains: Optional[List[TrainSearchResult]] = None,
     ) -> str:
         """Generate a factual, TTS-ready conversational reply grounded strictly in railway data."""
         # For clarification or unsupported queries without railway data, return clean prompt
-        if train_data is None and error_message is None and parsed_intent.clarification_question:
+        if (
+            train_data is None
+            and trains_between_data is None
+            and not matched_trains
+            and error_message is None
+            and parsed_intent.clarification_question
+        ):
             return parsed_intent.clarification_question
 
         # Build lean verified context payload for Gemini
@@ -232,6 +245,14 @@ class LLMService:
             data_dict = train_data.model_dump(exclude={"all_stations", "raw_data_summary"})
             data_dict["upcoming_stations"] = data_dict.get("upcoming_stations", [])[:5]
             verified_context["VERIFIED_RAILWAY_DATA"] = data_dict
+
+        if trains_between_data is not None:
+            between_dict = trains_between_data.model_dump()
+            between_dict["trains"] = between_dict.get("trains", [])[:5]
+            verified_context["VERIFIED_TRAINS_BETWEEN"] = between_dict
+
+        if matched_trains:
+            verified_context["MATCHED_TRAINS"] = [m.model_dump() for m in matched_trains[:3]]
 
         if error_message:
             verified_context["ERROR_CONTEXT"] = error_message

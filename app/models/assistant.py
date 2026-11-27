@@ -1,30 +1,47 @@
 """Schemas for Phase 2 LLM understanding and Sarvam AI voice output."""
 
-from typing import Literal, Optional
+from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
 
-from app.models.train import LiveTrainResponse
+from app.models.train import LiveTrainResponse, TrainSearchResult, TrainsBetweenResponse
 
 
 class ParsedTrainIntent(BaseModel):
     """Structured intent extracted by Gemini LLM from natural language user input."""
 
-    intent: Literal["live_status", "station_eta", "clarification_needed", "unsupported"] = Field(
+    intent: Literal[
+        "live_status",
+        "station_eta",
+        "train_name_lookup",
+        "trains_between",
+        "clarification_needed",
+        "unsupported",
+    ] = Field(
         ...,
         description=(
-            "'live_status' if user asks general live running status of a train; "
+            "'live_status' if user asks live running status of a train by number; "
             "'station_eta' if user asks when a train reaches a specific station; "
-            "'clarification_needed' if the train number is missing or ambiguous; "
+            "'train_name_lookup' if user mentions a train NAME without its 5-digit number (e.g. 'Malwa Express kahan hai?'); "
+            "'trains_between' if user asks which trains run between two cities/stations (e.g. 'Gorakhpur se Banaras kaunsi train hai?'); "
+            "'clarification_needed' if neither train number, train name, nor route is given; "
             "'unsupported' if unrelated to Indian Railways."
         ),
     )
     train_number: Optional[str] = Field(
         None,
-        description="4 or 5-digit Indian Railways train number explicitly mentioned or clearly identified. Never guess.",
+        description="4 or 5-digit Indian Railways train number explicitly mentioned. Never guess.",
+    )
+    train_name_query: Optional[str] = Field(
+        None,
+        description="Train name mentioned by the user when train_number is unknown (e.g. 'Malwa Express', 'Banaras InterCity').",
+    )
+    origin_station: Optional[str] = Field(
+        None,
+        description="Origin/source station name or code when user asks for trains between two stations (e.g. 'Gorakhpur', 'NDLS').",
     )
     target_station: Optional[str] = Field(
         None,
-        description="Target station code (e.g. 'BPL', 'BNRS') or station name (e.g. 'Bhopal', 'Banaras') mentioned by the user.",
+        description="Target/destination station code (e.g. 'BPL', 'BNRS') or station name (e.g. 'Bhopal', 'Banaras').",
     )
     detected_language: Literal["hi", "hinglish", "en"] = Field(
         "hinglish",
@@ -86,6 +103,12 @@ class AssistantQueryResponse(BaseModel):
     train_data: Optional[LiveTrainResponse] = Field(
         None, description="Live railway data retrieved from RailRadar (if applicable)"
     )
+    trains_between_data: Optional[TrainsBetweenResponse] = Field(
+        None, description="Trains between two stations when user asks for route options"
+    )
+    matched_trains: List[TrainSearchResult] = Field(
+        default_factory=list, description="Candidate trains when resolving a train name query"
+    )
     audio_base64: Optional[str] = Field(
         None, description="Base64-encoded audio returned by Sarvam AI TTS"
     )
@@ -127,3 +150,12 @@ class TTSResponse(BaseModel):
     language_code: str = Field(..., description="BCP-47 language code used")
     speaker: str = Field(..., description="Speaker voice used")
     model: str = Field(..., description="Sarvam Bulbul model used")
+
+
+class STTResponse(BaseModel):
+    """Direct Sarvam AI Speech-to-Text transcription response."""
+
+    request_id: Optional[str] = Field(None, description="Sarvam AI request trace ID")
+    transcript: str = Field(..., description="Transcribed user speech text")
+    language_code: Optional[str] = Field(None, description="Detected or used BCP-47 language code")
+    model: str = Field(..., description="Sarvam STT model used")

@@ -32,6 +32,7 @@ from app.services.sarvam_tts_service import (
     SarvamTimeoutError,
     SarvamAPIError,
 )
+from app.services.sarvam_stt_service import SarvamSTTService
 from app.services.assistant_service import AssistantService
 
 __all__ = [
@@ -54,6 +55,7 @@ __all__ = [
     "LLMConfigurationError",
     "LLMUpstreamError",
     "SarvamTTSService",
+    "SarvamSTTService",
     "SarvamTTSError",
     "SarvamConfigurationError",
     "SarvamAuthError",
