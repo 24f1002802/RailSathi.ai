@@ -2,16 +2,21 @@
 
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import AsyncGenerator
 
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import router
 from app.config import get_settings
 from app.models.common import ErrorResponse
+from app.services.auth_service import AuthServiceError
 from app.services.llm_service import LLMConfigurationError, LLMUpstreamError
+from app.services.rate_limit_service import get_rate_limiter
 from app.services.railway_service import (
     AuthenticationError,
     InvalidTrainNumberError,
@@ -38,7 +43,7 @@ logger = logging.getLogger("railsaathi")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    """Application lifespan management."""
+    """Application lifespan management with shared HTTP connection pool."""
     settings = get_settings()
     logger.info("Starting %s v%s in %s mode", settings.APP_NAME, settings.APP_VERSION, settings.ENVIRONMENT)
     if not settings.RAILRADAR_API_KEY:
@@ -53,8 +58,18 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         logger.warning(
             "SARVAM_API_KEY is not configured! Sarvam AI voice output will be skipped until configured."
         )
-    yield
-    logger.info("Shutting down %s", settings.APP_NAME)
+
+    app.state.http_client = httpx.AsyncClient(
+        limits=httpx.Limits(
+            max_connections=settings.HTTP_POOL_MAX_CONNECTIONS,
+            max_keepalive_connections=settings.HTTP_POOL_MAX_KEEPALIVE,
+        )
+    )
+    try:
+        yield
+    finally:
+        await app.state.http_client.aclose()
+        logger.info("Shutting down %s", settings.APP_NAME)
 
 
 def create_app() -> FastAPI:
@@ -82,6 +97,26 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.middleware("http")
+    async def rate_limit_middleware(request: Request, call_next):
+        cfg = get_settings()
+        if cfg.RATE_LIMIT_ENABLED and request.url.path.startswith("/api/"):
+            forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+            client_ip = forwarded or (request.client.host if request.client else "unknown")
+            limiter = get_rate_limiter(limit_per_minute=cfg.RATE_LIMIT_PER_MINUTE)
+            allowed, retry_after = limiter.check(client_ip, limit_override=cfg.RATE_LIMIT_PER_MINUTE)
+            if not allowed:
+                return JSONResponse(
+                    status_code=429,
+                    headers={"Retry-After": str(retry_after)},
+                    content=ErrorResponse(
+                        error="Too many requests. Please slow down and try again shortly.",
+                        code="CLIENT_RATE_LIMITED",
+                        details=f"Rate limit exceeded ({cfg.RATE_LIMIT_PER_MINUTE} requests/min).",
+                    ).model_dump(),
+                )
+        return await call_next(request)
 
     # -----------------------------------------------------------------------
     # Railway Service Exception Handlers
@@ -238,8 +273,26 @@ def create_app() -> FastAPI:
             ).model_dump(),
         )
 
-    # Include routes
+    @app.exception_handler(AuthServiceError)
+    async def auth_service_error_handler(request: Request, exc: AuthServiceError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=ErrorResponse(
+                error=exc.message,
+                code=exc.code,
+                details=(
+                    "Sign in and upgrade to RailSaathi Pro for unlimited AI Voice Chatbot queries."
+                    if exc.status_code == 402
+                    else "Authentication or account operation failed."
+                ),
+            ).model_dump(),
+        )
+
+    # Include routes and mount modular frontend static assets
     app.include_router(router)
+    static_dir = Path(__file__).resolve().parent / "static"
+    if static_dir.exists():
+        app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
     return app
 

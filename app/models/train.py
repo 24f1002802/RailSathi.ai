@@ -214,6 +214,7 @@ class TrainsBetweenResponse(BaseModel):
     from_station_name: str = Field(..., description="Origin station name")
     to_station_code: str = Field(..., description="Destination station code")
     to_station_name: str = Field(..., description="Destination station name")
+    travel_date: Optional[str] = Field(None, description="Optional journey date (YYYY-MM-DD) used for filtering")
     count: int = Field(0, description="Number of direct trains found")
     trains: List[TrainBetweenItem] = Field(default_factory=list, description="Matching trains")
     voice_summary: str = Field(..., description="Concise summary of available trains")

@@ -1,11 +1,13 @@
 """Sarvam AI Text-to-Speech (TTS) service for Indian languages and Hinglish voice output."""
 
+import hashlib
 import logging
 from typing import Optional, Tuple
 
 import httpx
 
 from app.config import Settings, get_settings
+from app.services.cache_service import TTLCache
 
 logger = logging.getLogger(__name__)
 
@@ -63,9 +65,11 @@ class SarvamTTSService:
         self,
         settings: Optional[Settings] = None,
         client: Optional[httpx.AsyncClient] = None,
+        cache: Optional[TTLCache] = None,
     ):
         self.settings = settings or get_settings()
         self.client = client
+        self.cache = cache
         self.base_url = self.settings.SARVAM_BASE_URL.rstrip("/")
         self.api_key = self.settings.SARVAM_API_KEY
         self.default_model = self.settings.SARVAM_TTS_MODEL
@@ -106,6 +110,16 @@ class SarvamTTSService:
         chosen_sample_rate = sample_rate or self.default_sample_rate
         chosen_codec = output_codec or self.default_codec
 
+        cache_key: Optional[str] = None
+        if self.cache is not None:
+            digest = hashlib.sha256(
+                f"{cleaned_text}|{language_code}|{self.default_model}|{chosen_speaker}|{pace}|{chosen_sample_rate}|{chosen_codec}".encode("utf-8")
+            ).hexdigest()
+            cache_key = f"tts:{digest}"
+            cached = self.cache.get(cache_key)
+            if cached is not None:
+                return cached
+
         endpoint = f"{self.base_url}/text-to-speech"
         headers = {
             "api-subscription-key": self.api_key.strip(),
@@ -135,7 +149,10 @@ class SarvamTTSService:
             logger.error("Network error contacting Sarvam TTS: %s", exc)
             raise SarvamAPIError(f"Network error contacting Sarvam AI TTS: {str(exc)}") from exc
 
-        return self._handle_response(response, chosen_speaker, chosen_sample_rate, chosen_codec)
+        result = self._handle_response(response, chosen_speaker, chosen_sample_rate, chosen_codec)
+        if cache_key is not None and self.cache is not None:
+            self.cache.set(cache_key, result, ttl_seconds=self.settings.TTS_CACHE_TTL_SECONDS)
+        return result
 
     def _handle_response(
         self,

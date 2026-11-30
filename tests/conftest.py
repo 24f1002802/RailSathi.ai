@@ -170,15 +170,23 @@ def test_settings() -> Settings:
 
 @pytest.fixture(autouse=True)
 def reset_shared_stores():
-    """Ensure cache and session stores are clean between tests."""
-    from app.services.cache_service import get_railway_cache
+    """Ensure cache, rate limiter, AI usage, and session stores are clean between tests."""
+    from app.services.auth_service import get_auth_service
+    from app.services.cache_service import get_railway_cache, get_tts_cache
+    from app.services.rate_limit_service import get_rate_limiter
     from app.services.session_service import get_session_store
 
     get_railway_cache().clear()
+    get_tts_cache().clear()
+    get_rate_limiter().clear()
     get_session_store().clear_all()
+    get_auth_service().clear_usage()
     yield
     get_railway_cache().clear()
+    get_tts_cache().clear()
+    get_rate_limiter().clear()
     get_session_store().clear_all()
+    get_auth_service().clear_usage()
 
 
 @pytest.fixture

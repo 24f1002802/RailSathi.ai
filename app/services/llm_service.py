@@ -8,7 +8,7 @@ from google import genai
 from google.genai import types
 
 from app.config import Settings, get_settings
-from app.models.assistant import ParsedTrainIntent
+from app.models.assistant import LANGUAGE_LABEL_BY_BCP47, ParsedTrainIntent
 from app.models.train import LiveTrainResponse, TrainSearchResult, TrainsBetweenResponse
 from app.services.session_service import SessionContext
 
@@ -47,6 +47,8 @@ Your task is to extract structured intent from the user's text:
    - "live_status": User asks general running status / location / delay of a train by number without a specific target station (e.g., "12919 kahan hai?", "Where is train 15103?").
    - "train_name_lookup": User mentions a train by NAME without giving its 4 or 5-digit number (e.g., "Malwa Express kahan hai?", "Banaras Intercity Bhopal kab aayegi?", "Where is Mumbai Rajdhani?"). Extract train_name_query and optional target_station!
    - "trains_between": User asks which trains run between two cities or stations (e.g., "Gorakhpur se Banaras kaunsi train hai?", "Trains from Delhi to Bhopal"). Extract origin_station and target_station!
+   - "book_ticket": User wants to book a train ticket (e.g., "Book ticket for 15103 from Gorakhpur to Banaras in 3A", "Mujhe Bhopal ka ticket book karna hai"). Extract train_number/train_name_query, origin_station, target_station, travel_class (SL/3A/2A/1A/CC/2S), travel_date, passenger_name.
+   - "order_food": User wants to order food/meals/snacks on a train or station (e.g., "Order 2 veg thali on 15103 at Banaras", "Mujhe biryani order karna hai coach B2 seat 34"). Extract food_item, food_quantity, train_number, target_station, coach_seat.
    - "clarification_needed": User asks about a train without giving a train number, train name, OR origin+destination route (e.g., "Meri train kahan hai?"). NEVER guess or invent a train number!
    - "unsupported": Query is completely unrelated to Indian Railways or trains.
 2. train_number: Extract the exact 4 or 5-digit train number if provided (including spoken digits converted to digits). Set null if not provided. NEVER invent or hallucinate a train number.
@@ -54,8 +56,8 @@ Your task is to extract structured intent from the user's text:
 4. origin_station: Extract the source/origin city or station ONLY when user asks for trains between two stations (e.g. "Gorakhpur" in "Gorakhpur se Banaras"). Set null otherwise.
 5. target_station: Extract the destination/target station code (e.g., "BPL", "BNRS", "MTJ") or station name (e.g., "Bhopal", "Banaras", "Mathura", "Gorakhpur") if mentioned. Set null if none.
 6. MULTI-TURN FOLLOW-UPS: If SESSION_CONTEXT is provided and the user asks a follow-up question WITHOUT repeating the train number (e.g., "Aur Banaras kab pahunchegi?", "Platform kaunsa hai?", "Kitna late hai?"), carry forward active_train_number from SESSION_CONTEXT! Similarly, if the user asks about platform/timing without naming a station and active_target_station is set, carry forward active_target_station. If the user names a NEW train number or train name or route, replace the previous one.
-7. detected_language: "hi" (pure/Devanagari Hindi), "hinglish" (Hindi words in Latin script / mixed), or "en" (English).
-8. tts_language_code: "hi-IN" if detected_language is "hi" or "hinglish", otherwise "en-IN".
+7. detected_language: "hi" (Hindi), "hinglish" (Hindi words in Latin script / mixed), "en" (English), "bn" (Bengali), "ta" (Tamil), "te" (Telugu), "mr" (Marathi), "gu" (Gujarati), "kn" (Kannada), "ml" (Malayalam), "pa" (Punjabi), or "od" (Odia).
+8. tts_language_code: Map detected_language to Sarvam Bulbul BCP-47 code: "hi-IN" (for hi/hinglish), "en-IN" (en), "bn-IN" (bn), "ta-IN" (ta), "te-IN" (te), "mr-IN" (mr), "gu-IN" (gu), "kn-IN" (kn), "ml-IN" (ml), "pa-IN" (pa), "od-IN" (od).
 9. clarification_question: If intent is "clarification_needed" or "unsupported", write a polite 1-sentence clarification in the user's detected language asking for the 5-digit train number or train name.
 """
 
@@ -71,8 +73,7 @@ STRICT RULES:
    - NO markdown formatting (*, **, #, bullets), NO emojis, NO URLs.
    - TRAIN NUMBER PRONUNCIATION: Always format 4/5-digit train numbers spaced digit-by-digit or in short pairs so TTS never reads them as large currency/lakh numbers! For example, write "ट्रेन नंबर 1 5 1 0 3" (or "train 1 5 1 0 3"), NEVER "पंद्रह हज़ार एक सौ तीन".
    - Keep responses natural, warm, and concise (2 to 4 short sentences; for trains_between list top 2-3 options concisely).
-   - If detected_language is "hi" or "hinglish": Respond in natural spoken Hindi using Devanagari script (e.g., "नमस्ते, ट्रेन नंबर 1 5 1 0 3 बनारस इंटरसिटी एक्सप्रेस...").
-   - If detected_language is "en": Respond in clear, polite Indian English.
+   - TARGET LANGUAGE: If target_reply_language is provided in context, write your entire response in that exact language & native script! Otherwise respond in the user's detected_language in natural spoken script (e.g., Devanagari for Hindi/Marathi, Bengali for bn, Tamil for ta, Telugu for te, Gujarati for gu, Kannada for kn, Malayalam for ml, Gurmukhi for pa, Odia for od, or clear Indian English for en).
 """
 
 
@@ -217,6 +218,7 @@ class LLMService:
         session_context: Optional[SessionContext] = None,
         trains_between_data: Optional[TrainsBetweenResponse] = None,
         matched_trains: Optional[List[TrainSearchResult]] = None,
+        target_language_code: Optional[str] = None,
     ) -> str:
         """Generate a factual, TTS-ready conversational reply grounded strictly in railway data."""
         # For clarification or unsupported queries without railway data, return clean prompt
@@ -226,6 +228,7 @@ class LLMService:
             and not matched_trains
             and error_message is None
             and parsed_intent.clarification_question
+            and not target_language_code
         ):
             return parsed_intent.clarification_question
 
@@ -235,6 +238,9 @@ class LLMService:
             "detected_language": parsed_intent.detected_language,
             "intent": parsed_intent.intent,
         }
+        effective_bcp47 = target_language_code or parsed_intent.tts_language_code
+        if effective_bcp47 in LANGUAGE_LABEL_BY_BCP47:
+            verified_context["target_reply_language"] = LANGUAGE_LABEL_BY_BCP47[effective_bcp47]
         if session_context and session_context.history:
             verified_context["recent_conversation"] = [
                 {"role": t.role, "text": t.text} for t in session_context.history[-4:]

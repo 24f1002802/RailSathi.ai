@@ -142,62 +142,111 @@ class RailwayService:
                 logger.info("Cache hit for %s", cache_key)
                 return cached_payload, True
 
-        headers = {
-            "Accept": "application/json",
-            "User-Agent": f"{self.settings.APP_NAME}/{self.settings.APP_VERSION}",
-        }
-        if self.api_key:
-            headers["Authorization"] = f"Bearer {self.api_key}"
+        async def _fetch_and_cache() -> Dict[str, Any]:
+            headers = {
+                "Accept": "application/json",
+                "User-Agent": f"{self.settings.APP_NAME}/{self.settings.APP_VERSION}",
+            }
+            if self.api_key:
+                headers["Authorization"] = f"Bearer {self.api_key}"
 
-        try:
-            if self.client is not None:
-                response = await self.client.get(url, params=params, headers=headers, timeout=self.timeout)
-            else:
-                async with httpx.AsyncClient() as client:
-                    response = await client.get(url, params=params, headers=headers, timeout=self.timeout)
-        except httpx.TimeoutException as exc:
-            logger.error("Timeout contacting RailRadar (%s): %s", url, exc)
-            raise UpstreamTimeoutError("RailRadar API timed out while fetching railway information.") from exc
-        except httpx.RequestError as exc:
-            logger.error("Network error contacting RailRadar (%s): %s", url, exc)
-            raise UpstreamAPIError(
-                f"Network communication failure while contacting RailRadar API: {str(exc)}"
-            ) from exc
-
-        status = response.status_code
-        if status == 200:
             try:
-                payload = response.json()
-            except Exception as exc:
-                raise UpstreamAPIError("Invalid JSON returned by upstream Railway API.") from exc
-            if cache_key and self.cache is not None and payload.get("success") is not False:
-                self.cache.set(cache_key, payload, ttl_seconds=cache_ttl)
-            return payload, False
-        elif status == 400:
-            raise InvalidTrainNumberError(f"RailRadar rejected request parameters: {response.text}")
-        elif status in (401, 403):
-            raise AuthenticationError(
-                "RailRadar API authentication failed. Please configure a valid RAILRADAR_API_KEY in .env."
-            )
-        elif status == 404:
-            raise TrainNotFoundError(not_found_message)
-        elif status == 429:
-            retry_after_header = response.headers.get("Retry-After")
-            retry_after = int(retry_after_header) if retry_after_header and retry_after_header.isdigit() else None
-            raise RateLimitExceededError(
-                "RailRadar API request rate limit exceeded. Please try again shortly.",
-                retry_after=retry_after,
-            )
-        elif status >= 500:
-            raise UpstreamAPIError(f"RailRadar upstream service unavailable (HTTP {status}).")
-        else:
-            raise UpstreamAPIError(f"Unexpected response HTTP {status} from RailRadar API.")
+                if self.client is not None:
+                    response = await self.client.get(url, params=params, headers=headers, timeout=self.timeout)
+                else:
+                    async with httpx.AsyncClient() as client:
+                        response = await client.get(url, params=params, headers=headers, timeout=self.timeout)
+            except httpx.TimeoutException as exc:
+                logger.error("Timeout contacting RailRadar (%s): %s", url, exc)
+                raise UpstreamTimeoutError("RailRadar API timed out while fetching railway information.") from exc
+            except httpx.RequestError as exc:
+                logger.error("Network error contacting RailRadar (%s): %s", url, exc)
+                raise UpstreamAPIError(
+                    f"Network communication failure while contacting RailRadar API: {str(exc)}"
+                ) from exc
 
-    async def search_trains(self, query: str, limit: int = 5) -> List[TrainSearchResult]:
+            status = response.status_code
+            if status == 200:
+                try:
+                    payload = response.json()
+                except Exception as exc:
+                    raise UpstreamAPIError("Invalid JSON returned by upstream Railway API.") from exc
+                if cache_key and self.cache is not None and payload.get("success") is not False:
+                    self.cache.set(cache_key, payload, ttl_seconds=cache_ttl)
+                return payload
+            elif status == 400:
+                raise InvalidTrainNumberError(f"RailRadar rejected request parameters: {response.text}")
+            elif status in (401, 403):
+                raise AuthenticationError(
+                    "RailRadar API authentication failed. Please configure a valid RAILRADAR_API_KEY in .env."
+                )
+            elif status == 404:
+                raise TrainNotFoundError(not_found_message)
+            elif status == 429:
+                retry_after_header = response.headers.get("Retry-After")
+                retry_after = int(retry_after_header) if retry_after_header and retry_after_header.isdigit() else None
+                raise RateLimitExceededError(
+                    "RailRadar API request rate limit exceeded. Please try again shortly.",
+                    retry_after=retry_after,
+                )
+            elif status >= 500:
+                raise UpstreamAPIError(f"RailRadar upstream service unavailable (HTTP {status}).")
+            else:
+                raise UpstreamAPIError(f"Unexpected response HTTP {status} from RailRadar API.")
+
+        if cache_key and self.cache is not None and hasattr(self.cache, "coalesce"):
+            payload = await self.cache.coalesce(cache_key, _fetch_and_cache)
+        else:
+            payload = await _fetch_and_cache()
+        return payload, False
+
+    _WEEKDAY_ABBR = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+    _WEEKDAY_FULL = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+
+    @classmethod
+    def _parse_travel_date(cls, date_str: Optional[str]) -> Optional[Tuple[str, int]]:
+        """Validate YYYY-MM-DD and return (normalized_iso_date, weekday_0_mon_to_6_sun)."""
+        if not date_str or not date_str.strip():
+            return None
+        cleaned = date_str.strip()
+        try:
+            parsed = datetime.strptime(cleaned, "%Y-%m-%d").date()
+        except ValueError as exc:
+            raise InvalidTrainNumberError(
+                f"Invalid date '{cleaned}'. Please use YYYY-MM-DD format (e.g. 2026-12-01)."
+            ) from exc
+        return parsed.isoformat(), parsed.weekday()
+
+    @classmethod
+    def _matches_weekday(cls, run_days: List[str], weekday_idx: int) -> bool:
+        """Return True if a train's `run_days` includes `weekday_idx` (0=Mon..6=Sun), or if schedule is unspecified."""
+        if not run_days:
+            return True
+        abbr = cls._WEEKDAY_ABBR[weekday_idx]
+        full = cls._WEEKDAY_FULL[weekday_idx]
+        normalized = [str(d).strip().lower() for d in run_days if d is not None]
+        if any(d in ("daily", "all", "all days", "everyday", "all_days") for d in normalized):
+            return True
+        if any(d == abbr or d == full or d.startswith(abbr) for d in normalized):
+            return True
+        # Handle positional 7-char/7-element flag lists like ["Y","N",...] or ["1","0",...]
+        if len(run_days) == 7 and all(str(d).strip().upper() in ("Y", "N", "1", "0", "TRUE", "FALSE") for d in run_days):
+            flag = str(run_days[weekday_idx]).strip().upper()
+            return flag in ("Y", "1", "TRUE")
+        return False
+
+    async def search_trains(
+        self,
+        query: str,
+        limit: int = 5,
+        date: Optional[str] = None,
+    ) -> List[TrainSearchResult]:
         """Search Indian Railways trains by name or partial number via RailRadar lookup."""
         cleaned = query.strip()
         if not cleaned:
             return []
+
+        parsed_date = self._parse_travel_date(date)
 
         url = f"{self.base_url}/v1/lookup/search/trains"
         payload, _ = await self._request_json(
@@ -211,6 +260,9 @@ class RailwayService:
         for item in items:
             if not isinstance(item, dict) or not item.get("number"):
                 continue
+            run_days = item.get("runDays") or []
+            if parsed_date is not None and not self._matches_weekday(run_days, parsed_date[1]):
+                continue
             results.append(
                 TrainSearchResult(
                     train_number=str(item["number"]),
@@ -219,7 +271,7 @@ class RailwayService:
                     source_name=item.get("sourceName"),
                     destination_code=item.get("dest"),
                     destination_name=item.get("destName") or item.get("destination"),
-                    run_days=item.get("runDays") or [],
+                    run_days=run_days,
                 )
             )
         return results
@@ -267,8 +319,10 @@ class RailwayService:
         to_query: str,
         live: bool = True,
         metro: bool = True,
+        date: Optional[str] = None,
     ) -> TrainsBetweenResponse:
-        """Find trains running between two stations (accepting names or station codes)."""
+        """Find trains running between two stations (accepting names, station codes, and optional YYYY-MM-DD date)."""
+        parsed_date = self._parse_travel_date(date)
         from_code = await self._resolve_station_code(from_query)
         to_code = await self._resolve_station_code(to_query)
 
@@ -305,6 +359,9 @@ class RailwayService:
             num = str(tr.get("number") or tr.get("trainNumber") or "")
             if not num:
                 continue
+            run_days = tr.get("runDays") or []
+            if parsed_date is not None and not self._matches_weekday(run_days, parsed_date[1]):
+                continue
             parsed_trains.append(
                 TrainBetweenItem(
                     train_number=num,
@@ -315,26 +372,28 @@ class RailwayService:
                     duration_minutes=entry.get("duration") if isinstance(entry.get("duration"), int) else None,
                     distance_km=float(entry["distance"]) if entry.get("distance") is not None else None,
                     halts_between=entry.get("totalHaltsBetween"),
-                    run_days=tr.get("runDays") or [],
+                    run_days=run_days,
                     live_status_type=live_obj.get("type") if isinstance(live_obj, dict) else None,
                 )
             )
 
+        date_label = f" on {parsed_date[0]}" if parsed_date else ""
         if parsed_trains:
             top = parsed_trains[0]
             dep_str = f" departing at {top.departure_time}" if top.departure_time else ""
             voice_summary = (
-                f"Found {len(parsed_trains)} trains between {from_name} and {to_name}. "
+                f"Found {len(parsed_trains)} trains between {from_name} and {to_name}{date_label}. "
                 f"One option is {top.train_number} {top.train_name}{dep_str}."
             )
         else:
-            voice_summary = f"No direct trains found between {from_name} and {to_name}."
+            voice_summary = f"No direct trains found between {from_name} and {to_name}{date_label}."
 
         return TrainsBetweenResponse(
             from_station_code=str(from_obj.get("code") or from_code),
             from_station_name=from_name,
             to_station_code=str(to_obj.get("code") or to_code),
             to_station_name=to_name,
+            travel_date=parsed_date[0] if parsed_date else None,
             count=len(parsed_trains),
             trains=parsed_trains,
             voice_summary=voice_summary,
@@ -698,11 +757,29 @@ class RailwayService:
         """Safely extract location coordinates and build an intuitive readable location description."""
         raw_loc = data.get("currentLocation") or data.get("current_location") or {}
 
-        lat = data.get("latitude") or raw_loc.get("latitude") or raw_loc.get("lat")
-        lon = data.get("longitude") or raw_loc.get("longitude") or raw_loc.get("lng")
-        speed = raw_loc.get("speedKmh") or raw_loc.get("speed_kmh") or data.get("speed")
-        bearing = raw_loc.get("bearingDegrees") or raw_loc.get("bearing") or data.get("bearing")
-        progress = raw_loc.get("segmentProgress") or raw_loc.get("segment_progress")
+        def _first_present(*vals: Any) -> Any:
+            for v in vals:
+                if v is not None and v != "":
+                    return v
+            return None
+
+        lat = _first_present(
+            data.get("latitude"),
+            data.get("lat"),
+            raw_loc.get("latitude"),
+            raw_loc.get("lat"),
+        )
+        lon = _first_present(
+            data.get("longitude"),
+            data.get("lng"),
+            data.get("lon"),
+            raw_loc.get("longitude"),
+            raw_loc.get("lng"),
+            raw_loc.get("lon"),
+        )
+        speed = _first_present(raw_loc.get("speedKmh"), raw_loc.get("speed_kmh"), data.get("speed"))
+        bearing = _first_present(raw_loc.get("bearingDegrees"), raw_loc.get("bearing"), data.get("bearing"))
+        progress = _first_present(raw_loc.get("segmentProgress"), raw_loc.get("segment_progress"))
 
         loc_station_code = raw_loc.get("stationCode")
         loc_station_name = raw_loc.get("stationName")

@@ -1,0 +1,546 @@
+/* train-view.js — Between-Stations Results List, Live Train Page & Vertical Route Timeline */
+
+async function searchBetweenStationsDashboard() {
+  const fromVal = acControllers.from.getQueryValue();
+  const toVal = acControllers.to.getQueryValue();
+  const selectedDate = document.getElementById('dash-between-date')?.value || '';
+  if (!fromVal || !toVal) {
+    alert('Please select or enter both From and To stations.');
+    return;
+  }
+
+  const btn = document.getElementById('dash-between-btn');
+  const spinner = document.getElementById('dash-between-spinner');
+  const label = document.getElementById('dash-between-label');
+  btn.disabled = true;
+  spinner.classList.remove('hidden');
+  label.textContent = 'Finding Complete Train List...';
+
+  try {
+    const res = await fetch(`/api/trains/between/${encodeURIComponent(fromVal)}/${encodeURIComponent(toVal)}?live=true`);
+    const data = await res.json();
+    if (!res.ok) {
+      alert(`Search Error (${data.code || res.status}): ${data.error || 'Could not find trains'}`);
+      return;
+    }
+
+    acControllers.from.setStationValue(data.from_station_code, data.from_station_name);
+    acControllers.to.setStationValue(data.to_station_code, data.to_station_name);
+
+    currentBetweenResponse = data;
+    document.getElementById('results-title').textContent = `${data.from_station_name} (${data.from_station_code}) → ${data.to_station_name} (${data.to_station_code})`;
+    document.getElementById('results-summary-text').textContent = data.voice_summary;
+    document.getElementById('between-filter-input').value = '';
+    document.getElementById('results-date-input').value = selectedDate;
+    document.getElementById('between-sort-select').value = 'default';
+    renderFilteredBetweenTrains();
+
+    showPage('results');
+  } catch (err) {
+    alert(`Network error: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    spinner.classList.add('hidden');
+    label.textContent = 'Find Complete Train List →';
+  }
+}
+
+function renderFilteredBetweenTrains() {
+  const container = document.getElementById('between-list');
+  container.innerHTML = '';
+  if (!currentBetweenResponse) return;
+
+  const filter = (document.getElementById('between-filter-input').value || '').trim().toLowerCase();
+  const selectedDate = document.getElementById('results-date-input')?.value || '';
+  const selectedDayAbbr = getWeekdayAbbrFromIso(selectedDate);
+  const sortBy = document.getElementById('between-sort-select').value || 'default';
+
+  const allTrains = currentBetweenResponse.trains || [];
+  let trains = allTrains.filter((t) => {
+    if (selectedDate && !trainRunsOnIsoDate(t.run_days, selectedDate)) {
+      return false;
+    }
+    if (!filter) return true;
+    return (
+      String(t.train_number).toLowerCase().includes(filter) ||
+      String(t.train_name).toLowerCase().includes(filter) ||
+      String(t.train_type || '').toLowerCase().includes(filter)
+    );
+  });
+
+  const countBadge = document.getElementById('results-count-badge');
+  if (selectedDate && selectedDayAbbr) {
+    countBadge.textContent = `${trains.length} of ${allTrains.length} Trains (${selectedDayAbbr.toUpperCase()} ${selectedDate})`;
+  } else {
+    countBadge.textContent = `${trains.length} Train${trains.length === 1 ? '' : 's'}`;
+  }
+
+  if (sortBy === 'departure') {
+    trains = [...trains].sort((a, b) => String(a.departure_time || '99:99').localeCompare(String(b.departure_time || '99:99')));
+  } else if (sortBy === 'duration') {
+    trains = [...trains].sort((a, b) => (a.duration_minutes ?? 99999) - (b.duration_minutes ?? 99999));
+  } else if (sortBy === 'number') {
+    trains = [...trains].sort((a, b) => String(a.train_number).localeCompare(String(b.train_number)));
+  }
+
+  if (!trains.length) {
+    container.innerHTML = `<div class="col-span-full text-sm text-slate-500 py-8 text-center">No matching trains found${selectedDate ? ` for ${escapeHtml(selectedDate)} (${escapeHtml((selectedDayAbbr || '').toUpperCase())})` : ''}.</div>`;
+    return;
+  }
+
+  const toCode = currentBetweenResponse.to_station_code;
+  const toName = currentBetweenResponse.to_station_name;
+
+  trains.forEach((t) => {
+    const dur = t.duration_minutes ? `${Math.floor(t.duration_minutes / 60)}h ${t.duration_minutes % 60}m` : '-';
+    const card = document.createElement('div');
+    card.className = 'p-4 rounded-xl bg-slate-50 dark:bg-slate-950/85 hover:bg-slate-100 dark:hover:bg-slate-800/70 border border-slate-200 dark:border-slate-800 hover:border-sky-500/50 transition cursor-pointer space-y-2.5 shadow-sm';
+    card.onclick = () => selectTrainFromResults(t.train_number, t.train_name, toCode, toName, true);
+
+    const runDaysHtml = (t.run_days || []).slice(0, 7).map((d) => {
+      const isMatch = selectedDayAbbr && String(d).trim().toLowerCase().startsWith(selectedDayAbbr);
+      const cls = isMatch
+        ? 'px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/50 text-[10px] text-emerald-700 dark:text-emerald-300 font-bold'
+        : 'px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] text-slate-600 dark:text-slate-300';
+      return `<span class="${cls}">${escapeHtml(d)}</span>`;
+    }).join('');
+
+    card.innerHTML = `
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="px-2 py-0.5 rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 font-mono text-xs font-bold">${escapeHtml(t.train_number)}</span>
+          <span class="font-bold text-sm text-slate-900 dark:text-white truncate">${escapeHtml(t.train_name)}</span>
+          ${t.train_type ? `<span class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-[10px] text-slate-600 dark:text-slate-400">${escapeHtml(t.train_type)}</span>` : ''}
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" class="results-book-btn px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-xs font-semibold">🎫 Book</button>
+          <span class="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 text-xs font-semibold">Live Map →</span>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+        <div class="flex items-center gap-2">
+          <span class="text-emerald-600 dark:text-emerald-400 font-bold text-sm">${escapeHtml(t.departure_time || '--:--')}</span>
+          <span class="text-slate-400">━━</span>
+          <span class="text-slate-500 dark:text-slate-400 text-[11px]">${escapeHtml(dur)}${t.halts_between != null ? ` • ${t.halts_between} halts` : ''}</span>
+          <span class="text-slate-400">━━</span>
+          <span class="text-amber-600 dark:text-amber-400 font-bold text-sm">${escapeHtml(t.arrival_time || '--:--')}</span>
+        </div>
+        ${t.live_status_type ? `<span class="text-[11px] text-indigo-600 dark:text-indigo-300">${escapeHtml(t.live_status_type)}</span>` : ''}
+      </div>
+      ${runDaysHtml ? `<div class="flex flex-wrap gap-1">${runDaysHtml}</div>` : ''}
+    `;
+    const bookBtn = card.querySelector('.results-book-btn');
+    if (bookBtn) {
+      bookBtn.onclick = (e) => {
+        e.stopPropagation();
+        openTicketBookingModal({
+          train_number: t.train_number,
+          train_name: t.train_name,
+          from_station: `${currentBetweenResponse.from_station_name} (${currentBetweenResponse.from_station_code})`,
+          to_station: `${toName} (${toCode})`,
+          travel_date: selectedDate || resolvePresetDate('today'),
+        });
+      };
+    }
+    container.appendChild(card);
+  });
+}
+
+async function selectTrainFromResults(trainNumber, trainName, targetCode, targetName, fromResultsPage = false) {
+  acControllers.train.selectedItem = { train_number: trainNumber, train_name: trainName };
+  acControllers.train.input.value = `${trainNumber} - ${trainName}`;
+  acControllers.train._syncClearBtn();
+  saveRecentTrain({ train_number: trainNumber, train_name: trainName });
+
+  if (targetCode) acControllers.targetStation.setStationValue(targetCode, targetName || targetCode);
+  await openTrainDetailPage(trainNumber, targetCode, { fromResults: fromResultsPage });
+}
+
+async function spotTrainDashboard() {
+  const rawTrain = acControllers.train.getQueryValue();
+  const stationVal = acControllers.targetStation.getQueryValue();
+  if (!rawTrain) {
+    alert('Please enter or select a train name or number.');
+    return;
+  }
+
+  const btn = document.getElementById('dash-spot-btn');
+  const spinner = document.getElementById('dash-spot-spinner');
+  const label = document.getElementById('dash-spot-label');
+  btn.disabled = true;
+  spinner.classList.remove('hidden');
+  label.textContent = 'Loading Live Map & Route...';
+
+  try {
+    let trainNumber = rawTrain;
+    if (!/^\d{4,5}$/.test(rawTrain)) {
+      const spotDate = document.getElementById('dash-spot-date')?.value || '';
+      const dateParam = spotDate ? `&date=${encodeURIComponent(spotDate)}` : '';
+      const searchRes = await fetch(`/api/trains/search?q=${encodeURIComponent(rawTrain)}&limit=5${dateParam}`);
+      const matches = await searchRes.json();
+      if (!searchRes.ok || !Array.isArray(matches) || matches.length === 0) {
+        alert(`No train found matching "${rawTrain}". Try selecting a train from the dropdown.`);
+        return;
+      }
+      acControllers.train.selectItem(matches[0]);
+      trainNumber = matches[0].train_number;
+    }
+    await openTrainDetailPage(trainNumber, stationVal, { fromResults: false });
+  } catch (err) {
+    alert(`Network error: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    spinner.classList.add('hidden');
+    label.textContent = 'View Live Map & Route →';
+  }
+}
+
+async function fetchTrainData() {
+  const trainNumber = document.getElementById('train-input').value.trim();
+  const station = acControllers.directStation.getQueryValue();
+  await openTrainDetailPage(trainNumber, station, { fromResults: false });
+}
+
+async function openTrainDetailPage(trainNumber, stationCode, { fromResults = false } = {}) {
+  const query = stationCode ? `?station=${encodeURIComponent(stationCode)}` : '';
+  const res = await fetch(`/api/trains/${encodeURIComponent(trainNumber)}/live${query}`);
+  const data = await res.json();
+  if (!res.ok) {
+    alert(`Error (${data.code || res.status}): ${data.error || 'Failed to fetch train'}`);
+    return;
+  }
+
+  currentTrackContext = {
+    mode: 'live',
+    trainNumber: data.train_number,
+    scenario: null,
+    stationCode: stationCode || (data.target_station ? data.target_station.station_code : null),
+    fromResults,
+  };
+
+  document.getElementById('train-back-results-btn').classList.toggle('hidden', !(fromResults && currentBetweenResponse));
+  renderTrainDetailFor('td', data);
+  showPage('train');
+  renderGpsMap('td', data);
+}
+
+async function loadScenario(name, stationOverride = null) {
+  const station = stationOverride !== null ? stationOverride : acControllers.directStation.getQueryValue();
+  const query = station ? `?station=${encodeURIComponent(station)}` : '';
+  const res = await fetch(`/api/trains/simulate/${name}${query}`);
+  const data = await res.json();
+  if (!res.ok) {
+    alert(`Simulation Error: ${data.error || res.status}`);
+    return;
+  }
+
+  currentTrackContext = {
+    mode: 'simulate',
+    trainNumber: data.train_number,
+    scenario: name,
+    stationCode: station || (data.target_station ? data.target_station.station_code : null),
+    fromResults: false,
+  };
+
+  document.getElementById('train-back-results-btn').classList.add('hidden');
+  renderTrainDetailFor('td', data);
+  showPage('train');
+  renderGpsMap('td', data);
+}
+
+async function refreshCurrentTrain() {
+  if (!currentTrackContext) return;
+  const btn = document.getElementById('train-refresh-btn');
+  btn.textContent = '↻ ...';
+  try {
+    if (currentTrackContext.mode === 'simulate' && currentTrackContext.scenario) {
+      await loadScenario(currentTrackContext.scenario, currentTrackContext.stationCode || '');
+    } else if (currentTrackContext.trainNumber) {
+      await openTrainDetailPage(
+        currentTrackContext.trainNumber,
+        currentTrackContext.stationCode,
+        { fromResults: currentTrackContext.fromResults }
+      );
+    }
+  } finally {
+    btn.textContent = '↻ Refresh Live';
+  }
+}
+
+function toggleAutoRefresh() {
+  if (autoRefreshTimer) {
+    clearInterval(autoRefreshTimer);
+    autoRefreshTimer = null;
+  }
+  const enabled = document.getElementById('auto-refresh-toggle')?.checked;
+  if (enabled && currentTrackContext && currentPage === 'train') {
+    autoRefreshTimer = setInterval(() => refreshCurrentTrain(), 30000);
+  }
+}
+
+async function selectStationOnRoute(prefix, stationCode, stationName) {
+  if (prefix === 'vc') {
+    const trainNo = currentVoiceTrainData ? currentVoiceTrainData.train_number : '';
+    const prompt = trainNo ? `${trainNo} ${stationName} (${stationCode}) kab pahunchegi?` : `${stationName} (${stationCode}) kab pahunchegi?`;
+    setAiPrompt(prompt);
+    await askAiAssistant();
+    return;
+  }
+  if (!currentTrackContext) return;
+  acControllers.targetStation.setStationValue(stationCode, stationName);
+  if (currentTrackContext.mode === 'simulate' && currentTrackContext.scenario) {
+    await loadScenario(currentTrackContext.scenario, stationCode);
+  } else if (currentTrackContext.trainNumber) {
+    await openTrainDetailPage(currentTrackContext.trainNumber, stationCode, { fromResults: currentTrackContext.fromResults });
+  }
+}
+
+function setRouteViewMode(prefix, mode) {
+  const tlWrap = document.getElementById(`${prefix}-timeline-wrapper`);
+  const tbWrap = document.getElementById(`${prefix}-table-wrapper`);
+  const tlBtn = document.getElementById(`${prefix}-view-timeline-btn`);
+  const tbBtn = document.getElementById(`${prefix}-view-table-btn`);
+
+  if (mode === 'timeline') {
+    tlWrap.classList.remove('hidden');
+    tbWrap.classList.add('hidden');
+    tlBtn.className = 'px-3 py-1 rounded-lg font-semibold bg-sky-600 text-white';
+    tbBtn.className = 'px-3 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+  } else {
+    tlWrap.classList.add('hidden');
+    tbWrap.classList.remove('hidden');
+    tlBtn.className = 'px-3 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+    tbBtn.className = 'px-3 py-1 rounded-lg font-semibold bg-sky-600 text-white';
+  }
+}
+
+function renderTrainDetailFor(prefix, data) {
+  if (prefix === 'td') {
+    currentTrainPageData = data;
+    currentSpokenText = data.voice_summary;
+    document.getElementById('td-voice-summary').textContent = data.voice_summary;
+    document.getElementById('td-source-tag').textContent = data.data_source;
+    document.getElementById('td-json-viewer').textContent = JSON.stringify(data, null, 2);
+
+    const freshBadge = document.getElementById('td-freshness-badge');
+    freshBadge.textContent = `${data.data_freshness} DATA`;
+    freshBadge.className = data.data_freshness === 'LIVE'
+      ? 'px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
+      : data.data_freshness === 'ESTIMATED'
+        ? 'px-3 py-1 rounded-full text-xs font-semibold bg-sky-500/10 text-sky-700 dark:text-sky-400 border border-sky-500/30'
+        : 'px-3 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/30';
+
+    const updatedEl = document.getElementById('td-updated-desc');
+    if (data.last_updated_timestamp) {
+      updatedEl.textContent = `Updated: ${data.last_updated_timestamp}`;
+      updatedEl.classList.remove('hidden');
+    } else {
+      updatedEl.classList.add('hidden');
+    }
+  } else {
+    currentVoiceTrainData = data;
+    document.getElementById('vc-telemetry-card').classList.remove('hidden');
+  }
+
+  const targetCard = document.getElementById(`${prefix}-target-card`);
+  if (data.target_station) {
+    targetCard.classList.remove('hidden');
+    document.getElementById(`${prefix}-target-title`).textContent = `${data.target_station.station_name} (${data.target_station.station_code})`;
+    document.getElementById(`${prefix}-target-badge`).textContent = data.target_station.status;
+    document.getElementById(`${prefix}-target-eta`).textContent = data.target_station.expected_arrival || 'N/A';
+    document.getElementById(`${prefix}-target-sched`).textContent = data.target_station.scheduled_arrival || 'N/A';
+    document.getElementById(`${prefix}-target-platform`).textContent = data.target_station.platform ? `PF ${data.target_station.platform}` : 'TBA';
+    document.getElementById(`${prefix}-target-stops`).textContent = `${data.target_station.stations_remaining_count}`;
+  } else {
+    targetCard.classList.add('hidden');
+  }
+
+  document.getElementById(`${prefix}-train-number`).textContent = data.train_number;
+  document.getElementById(`${prefix}-train-name`).textContent = data.train_name;
+  const pill = document.getElementById(`${prefix}-status-pill`);
+  pill.textContent = data.running_status;
+  pill.className = data.is_delayed
+    ? 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30'
+    : 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30';
+
+  document.getElementById(`${prefix}-location-desc`).textContent = data.current_location?.readable_location
+    ? `📍 ${data.current_location.readable_location}`
+    : `📍 ${data.running_status}`;
+
+  const jpBox = document.getElementById(`${prefix}-jp-box`);
+  const jo = data.journey_overview;
+  if (jo && jo.origin_station_name && jo.destination_station_name) {
+    jpBox.classList.remove('hidden');
+    document.getElementById(`${prefix}-jp-origin`).textContent = `${jo.origin_station_name} (${jo.origin_station_code || ''})`;
+    document.getElementById(`${prefix}-jp-dest`).textContent = `${jo.destination_station_name} (${jo.destination_station_code || ''})`;
+    const pct = Math.min(100, Math.max(0, Number(jo.journey_progress_percent || 0)));
+    document.getElementById(`${prefix}-jp-bar`).style.width = `${pct}%`;
+    const parts = [`${Math.round(pct)}%`];
+    if (jo.completed_stations_count != null && jo.total_stations_count != null) {
+      parts.push(`${jo.completed_stations_count}/${jo.total_stations_count} stops`);
+    }
+    if (jo.total_distance_km != null) parts.push(`${Math.round(jo.total_distance_km)} km`);
+    document.getElementById(`${prefix}-jp-stats`).textContent = parts.join(' • ');
+  } else {
+    jpBox.classList.add('hidden');
+  }
+
+  document.getElementById(`${prefix}-last-station`).textContent = data.last_reported_station
+    ? `${data.last_reported_station.station_name} (${data.last_reported_station.station_code})`
+    : 'N/A';
+  document.getElementById(`${prefix}-next-station`).textContent = data.next_station
+    ? `${data.next_station.station_name} (${data.next_station.station_code})`
+    : 'Destination';
+
+  document.getElementById(`${prefix}-route-filter`).value = '';
+  renderRouteStationsFor(prefix);
+}
+
+function renderRouteStationsFor(prefix) {
+  const data = prefix === 'td' ? currentTrainPageData : currentVoiceTrainData;
+  if (!data) return;
+
+  const filterText = (document.getElementById(`${prefix}-route-filter`).value || '').trim().toLowerCase();
+  const allStations = data.all_stations || [];
+  const targetCode = data.target_station ? data.target_station.station_code : null;
+  const lastCode = data.last_reported_station ? data.last_reported_station.station_code : null;
+  const nextCode = data.next_station ? data.next_station.station_code : null;
+
+  let trainAfterIndex = -1;
+  if (lastCode) trainAfterIndex = allStations.findIndex((s) => s.station_code === lastCode);
+  if (trainAfterIndex === -1 && nextCode) {
+    const nextIdx = allStations.findIndex((s) => s.station_code === nextCode);
+    if (nextIdx > 0) trainAfterIndex = nextIdx - 1;
+  }
+  if (trainAfterIndex === -1) {
+    for (let i = 0; i < allStations.length; i++) {
+      if (allStations[i].has_departed) trainAfterIndex = i;
+    }
+  }
+
+  const timeline = document.getElementById(`${prefix}-timeline`);
+  timeline.innerHTML = '';
+
+  if (!allStations.length) {
+    timeline.innerHTML = '<div class="text-xs text-slate-500 py-4">No route station schedule available for this train.</div>';
+  } else {
+    const line = document.createElement('div');
+    line.className = 'absolute left-[11px] top-3 bottom-3 w-0.5 bg-slate-200 dark:bg-slate-800';
+    timeline.appendChild(line);
+
+    let renderedCount = 0;
+
+    allStations.forEach((st, idx) => {
+      const matchesFilter = !filterText ||
+        String(st.station_name).toLowerCase().includes(filterText) ||
+        String(st.station_code).toLowerCase().includes(filterText);
+
+      if (matchesFilter) {
+        renderedCount++;
+        const isTarget = targetCode && st.station_code === targetCode;
+        const isNext = nextCode && st.station_code === nextCode;
+        const departed = Boolean(st.has_departed);
+
+        const row = document.createElement('div');
+        row.className = `relative flex items-start justify-between gap-3 p-3 rounded-xl border transition cursor-pointer ${
+          isTarget
+            ? 'bg-indigo-500/15 border-indigo-500/50 shadow-sm'
+            : isNext
+              ? 'bg-sky-500/10 border-sky-500/30 hover:border-sky-400/60'
+              : departed
+                ? 'bg-slate-50/70 dark:bg-slate-950/40 border-slate-200 dark:border-slate-800/50 opacity-65 hover:opacity-100'
+                : 'bg-white dark:bg-slate-950/70 border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600'
+        }`;
+        row.onclick = () => selectStationOnRoute(prefix, st.station_code, st.station_name);
+
+        const dotClass = isTarget
+          ? 'bg-indigo-500 ring-4 ring-indigo-500/25'
+          : isNext
+            ? 'bg-sky-500 ring-4 ring-sky-500/25'
+            : departed
+              ? 'bg-emerald-500/80'
+              : 'bg-slate-400 dark:bg-slate-600 border border-slate-300 dark:border-slate-400';
+
+        const schedTime = st.scheduled_arrival || st.scheduled_departure || '--:--';
+        const expTime = st.actual_or_estimated_arrival || st.actual_or_estimated_departure || schedTime;
+        const delayBadge = (st.delay_minutes && st.delay_minutes > 0)
+          ? `<span class="text-[10px] text-amber-600 dark:text-amber-400 font-mono">+${st.delay_minutes}m</span>`
+          : '';
+        const metaParts = [];
+        if (st.distance_from_origin_km != null) metaParts.push(`${Math.round(st.distance_from_origin_km)} km`);
+        if (st.day_count) metaParts.push(`Day ${st.day_count}`);
+        if (st.halt_duration_minutes) metaParts.push(`${st.halt_duration_minutes}m halt`);
+
+        row.innerHTML = `
+          <span class="absolute -left-[21px] top-4 w-3 h-3 rounded-full ${dotClass}"></span>
+          <div class="min-w-0 space-y-0.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(st.station_name)}</span>
+              <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400">(${escapeHtml(st.station_code)})</span>
+              ${isTarget ? '<span class="px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-800 dark:text-indigo-200 text-[10px] font-bold">YOUR STOP</span>' : ''}
+              ${isNext && !isTarget ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-700 dark:text-sky-300 text-[10px] font-bold">NEXT</span>' : ''}
+            </div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+              ${escapeHtml(metaParts.join(' • ') || 'Scheduled Halt')}
+            </div>
+          </div>
+          <div class="shrink-0 text-right space-y-0.5 font-mono">
+            <div class="flex items-center justify-end gap-1.5 text-xs">
+              <span class="text-slate-400">${escapeHtml(schedTime)}</span>
+              <span class="text-slate-400">→</span>
+              <span class="${departed ? 'text-slate-600 dark:text-slate-300' : 'text-emerald-600 dark:text-emerald-400 font-bold'}">${escapeHtml(expTime)}</span>
+            </div>
+            <div class="flex items-center justify-end gap-1.5">
+              ${delayBadge}
+              <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] text-sky-700 dark:text-sky-300">${st.platform ? `PF ${escapeHtml(st.platform)}` : 'PF -'}</span>
+            </div>
+          </div>
+        `;
+        timeline.appendChild(row);
+      }
+
+      if (!filterText && idx === trainAfterIndex && idx < allStations.length - 1) {
+        const speedText = data.current_location?.speed_kmh != null
+          ? ` • ${Math.round(data.current_location.speed_kmh)} km/h`
+          : '';
+        const marker = document.createElement('div');
+        marker.className = 'relative my-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-sky-500/15 to-emerald-500/15 border border-sky-400/50 flex items-center justify-between gap-2 text-xs shadow-sm';
+        marker.innerHTML = `
+          <span class="absolute -left-[23px] top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-sky-500 ring-4 ring-sky-400/30 animate-pulse flex items-center justify-center text-[9px] text-white font-black">▶</span>
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-sm">🚆</span>
+            <span class="font-semibold text-sky-800 dark:text-sky-200 truncate">${escapeHtml(data.current_location?.readable_location || data.running_status)}</span>
+          </div>
+          <span class="shrink-0 font-mono text-[11px] font-bold text-emerald-700 dark:text-emerald-300">${escapeHtml(data.delay_minutes > 0 ? `${data.delay_minutes}m late` : 'On Time')}${escapeHtml(speedText)}</span>
+        `;
+        timeline.appendChild(marker);
+      }
+    });
+
+    if (renderedCount === 0) {
+      timeline.innerHTML = '<div class="text-xs text-slate-500 py-4">No stations match your search filter.</div>';
+    }
+  }
+
+  const tbody = document.getElementById(`${prefix}-table-body`);
+  tbody.innerHTML = '';
+  allStations.forEach((st) => {
+    const matchesFilter = !filterText ||
+      String(st.station_name).toLowerCase().includes(filterText) ||
+      String(st.station_code).toLowerCase().includes(filterText);
+    if (!matchesFilter) return;
+
+    const isTarget = targetCode && st.station_code === targetCode;
+    const tr = document.createElement('tr');
+    tr.className = `cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800/60 transition ${isTarget ? 'bg-sky-500/15 font-semibold' : (st.has_departed ? 'opacity-55' : '')}`;
+    tr.onclick = () => selectStationOnRoute(prefix, st.station_code, st.station_name);
+    tr.innerHTML = `
+      <td class="py-2 px-3 text-slate-900 dark:text-white">${escapeHtml(st.station_name)} <span class="text-slate-500">(${escapeHtml(st.station_code)})</span></td>
+      <td class="py-2 px-3 text-slate-500 dark:text-slate-400">${escapeHtml(st.scheduled_arrival || st.scheduled_departure || '--:--')}</td>
+      <td class="py-2 px-3 text-emerald-600 dark:text-emerald-400">${escapeHtml(st.actual_or_estimated_arrival || st.scheduled_arrival || '--:--')}</td>
+      <td class="py-2 px-3 text-sky-700 dark:text-sky-400">${escapeHtml(st.platform || '-')}</td>
+      <td class="py-2 px-3">${st.has_departed ? 'Departed' : (isTarget ? 'YOUR STOP' : 'Upcoming')}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}

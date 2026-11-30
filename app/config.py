@@ -32,8 +32,26 @@ class Settings(BaseSettings):
     # Data Freshness & Cache/Session Thresholds
     STALE_DATA_THRESHOLD_MINUTES: int = 45
     RAILRADAR_CACHE_TTL_SECONDS: int = 60
+    TTS_CACHE_TTL_SECONDS: int = 3600
+    CACHE_MAX_ENTRIES: int = 10000
     SESSION_TTL_MINUTES: int = 30
     SESSION_MAX_TURNS: int = 10
+
+    # High-Traffic Scale & Rate Limiting
+    HTTP_POOL_MAX_CONNECTIONS: int = 200
+    HTTP_POOL_MAX_KEEPALIVE: int = 50
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_PER_MINUTE: int = 120
+    REDIS_URL: str = ""
+
+    # Authentication & Paid Subscription (AI Voice Chatbot)
+    AUTH_SECRET_KEY: str = "railsaathi-dev-secret-change-in-production"
+    AUTH_TOKEN_EXPIRE_HOURS: int = 168
+    DATABASE_PATH: str = "railsaathi.db"
+    SUBSCRIPTION_ENFORCEMENT_ENABLED: bool = True
+    FREE_AI_TRIAL_LIMIT: int = 3
+    PRO_MONTHLY_PRICE_INR: int = 149
+    PRO_ANNUAL_PRICE_INR: int = 999
 
     # Exotel Telephony Configuration (Phase 3)
     EXOTEL_SAMPLE_RATE: int = 8000
