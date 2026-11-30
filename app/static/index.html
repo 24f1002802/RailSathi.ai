@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>RailSaathi | AI Voice Assistant (Gemini + RailRadar + Sarvam TTS)</title>
+  <title>RailSaathi | Indian Railway Search Dashboard &amp; AI Voice Chatbot</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -27,7 +27,7 @@
   <!-- Google Fonts: Inter & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Inter', sans-serif; }
     code, pre { font-family: 'JetBrains Mono', monospace; }
@@ -51,32 +51,40 @@
     .wave-active .wave-bar:nth-child(6) { animation: pulse-wave 0.75s ease-in-out infinite 0.35s; }
     .wave-active .wave-bar:nth-child(7) { animation: pulse-wave 0.95s ease-in-out infinite 0.25s; }
     .wave-active .wave-bar:nth-child(8) { animation: pulse-wave 0.65s ease-in-out infinite 0.05s; }
+    .thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .thin-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); }
+    .thin-scroll::-webkit-scrollbar-thumb { background: rgba(71, 85, 105, 0.7); border-radius: 9999px; }
+    .thin-scroll::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.6); }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-sky-500 selection:text-white">
 
-  <!-- Header -->
-  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-50">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center space-x-3">
+  <!-- Sticky Global Header -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center space-x-3 cursor-pointer" onclick="navigateTo('home')">
         <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 via-sky-500 to-emerald-600 flex items-center justify-center text-xl shadow-lg shadow-sky-500/20">
           🚆
         </div>
         <div>
           <div class="flex items-center space-x-2">
             <span class="text-xl font-bold tracking-tight bg-gradient-to-r from-white via-slate-200 to-sky-400 bg-clip-text text-transparent">RailSaathi</span>
-            <span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20">Phase 2: Gemini + Sarvam AI</span>
+            <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20">Where Is My Train + AI Voice</span>
           </div>
-          <p class="text-xs text-slate-400">Text-to-Voice Indian Railway Assistant (Pre-Telephony Console)</p>
+          <p class="text-[11px] text-slate-400">Live Indian Railways Search Hub &amp; Conversational Voice Assistant</p>
         </div>
       </div>
 
-      <!-- Integration Status Badges -->
+      <!-- Top Navigation + Status Badges -->
       <div class="flex items-center flex-wrap gap-2 text-xs">
+        <nav class="flex items-center bg-slate-950 border border-slate-800 rounded-xl p-1 gap-1 mr-1">
+          <button type="button" id="nav-home" onclick="navigateTo('home')" class="px-3 py-1.5 rounded-lg font-semibold bg-sky-600 text-white transition">🔍 Search Hub</button>
+          <button type="button" id="nav-voice-chat" onclick="navigateTo('voice-chat')" class="px-3 py-1.5 rounded-lg font-medium text-slate-300 hover:text-white transition">🎙️ AI Voice Chatbot</button>
+        </nav>
         <span id="badge-railradar" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700">RailRadar: ...</span>
         <span id="badge-gemini" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700">Gemini: ...</span>
         <span id="badge-sarvam" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700">Sarvam TTS: ...</span>
-        <a href="/docs" target="_blank" class="font-medium text-slate-300 hover:text-sky-400 transition flex items-center space-x-1 px-3 py-1 rounded-full border border-slate-700 bg-slate-900">
+        <a href="/docs" target="_blank" class="font-medium text-slate-300 hover:text-sky-400 transition flex items-center space-x-1 px-2.5 py-1 rounded-full border border-slate-700 bg-slate-900">
           <span>Docs</span>
           <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
         </a>
@@ -84,339 +92,719 @@
     </div>
   </header>
 
-  <!-- Main Container -->
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-8">
+  <!-- Main Workspace -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-7 flex-1">
 
-    <!-- Left Column: Input Modes & Sarvam Voice Settings (5 cols) -->
-    <div class="lg:col-span-5 space-y-6">
+    <!-- =================================================================== -->
+    <!-- PAGE 1: HOME SEARCH HUB (All Search Options + Voice Option Upfront) -->
+    <!-- =================================================================== -->
+    <section id="page-home" class="space-y-6">
 
-      <!-- Mode Switcher Card -->
-      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
-        <div class="flex rounded-xl bg-slate-950 p-1 border border-slate-800 text-xs">
-          <button id="tab-ai" onclick="setMode('ai')" class="flex-1 py-2 px-2 rounded-lg font-semibold transition bg-gradient-to-r from-sky-600 to-indigo-600 text-white shadow">🤖 AI Chat</button>
-          <button id="tab-live" onclick="setMode('live')" class="flex-1 py-2 px-2 rounded-lg font-medium transition text-slate-400 hover:text-white">🚆 Direct Train</button>
-          <button id="tab-sim" onclick="setMode('sim')" class="flex-1 py-2 px-2 rounded-lg font-medium transition text-slate-400 hover:text-white">🧪 Simulate</button>
+      <!-- Prominent AI Voice Chatbot Option Banner on First Page -->
+      <div class="bg-gradient-to-r from-indigo-950/80 via-slate-900 to-sky-950/80 border border-sky-500/40 rounded-2xl p-6 shadow-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
+        <div class="space-y-2 max-w-2xl">
+          <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-[11px] font-bold uppercase tracking-wider text-sky-300">
+            <span class="w-2 h-2 rounded-full bg-rose-400 animate-ping"></span>
+            <span>Voice-First AI Assistant • Hindi, Hinglish &amp; English</span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-white">Ask RailSaathi Anything Using Your Voice</h1>
+          <p class="text-xs sm:text-sm text-slate-300">
+            Open the dedicated AI Voice Chatbot page to speak naturally, ask follow-up questions, hear Sarvam AI voice replies, and see complete live train &amp; route details automatically.
+          </p>
+          <div class="flex flex-wrap gap-1.5 pt-1 text-[11px]">
+            <button type="button" onclick="launchVoiceWithPrompt('15103 kahan hai?')" class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 text-sky-300 border border-slate-700 transition">"15103 kahan hai?"</button>
+            <button type="button" onclick="launchVoiceWithPrompt('Malwa Express Bhopal kab aayegi?')" class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 text-amber-300 border border-slate-700 transition">"Malwa Express Bhopal kab aayegi?"</button>
+            <button type="button" onclick="launchVoiceWithPrompt('Gorakhpur se Banaras kaunsi train hai?')" class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 text-emerald-300 border border-slate-700 transition">"Gorakhpur se Banaras kaunsi train hai?"</button>
+          </div>
         </div>
+        <div class="flex flex-col sm:flex-row md:flex-col gap-2.5 w-full md:w-auto shrink-0">
+          <button type="button" onclick="navigateTo('voice-chat')"
+            class="px-5 py-3 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-sky-600/30 transition">
+            <span>🎙️</span><span>Open AI Voice Chatbot</span>
+          </button>
+          <button type="button" onclick="openVoiceAndStartMic()"
+            class="px-5 py-2.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 text-rose-200 border border-rose-500/40 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition">
+            <span>🎤</span><span>Speak Voice Command Now</span>
+          </button>
+        </div>
+      </div>
 
-        <!-- TAB 1: AI ASSISTANT (Text -> Gemini -> RailRadar -> Sarvam TTS) -->
-        <div id="panel-ai" class="space-y-4">
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] font-mono text-slate-500">Session: <span id="session-id-label" class="text-sky-400">new</span></span>
-            <button onclick="resetSession()" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">↻ New Conversation</button>
-          </div>
+      <!-- All Search Options Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-          <!-- Multi-turn Chat Thread -->
-          <div id="chat-history-box" class="hidden bg-slate-950/90 border border-slate-800 rounded-xl p-3 max-h-44 overflow-y-auto space-y-2 text-xs"></div>
+        <!-- Search Option 1: Trains Between Stations -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col justify-between space-y-5">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Option 1</span>
+                <h2 class="text-base font-bold text-white">🛤️ Trains Between Stations</h2>
+              </div>
+              <span class="text-[11px] text-slate-500">Station Dropdown</span>
+            </div>
 
-          <div>
-            <label class="block text-xs font-medium text-slate-300 mb-1.5">
-              Ask naturally in Hindi, Hinglish, or English (supports follow-up questions!):
-            </label>
-            <textarea id="ai-text-input" rows="3" placeholder="e.g. Bhai 15103 Banaras kab pahunchegi?"
-              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500 resize-none">15103 Banaras kab pahunchegi?</textarea>
-          </div>
+            <!-- From Station -->
+            <div class="relative" id="wrap-from-station">
+              <label class="block text-xs font-medium text-slate-400 mb-1">From Station (City / Name / Code)</label>
+              <div class="relative flex items-center">
+                <span class="absolute left-3 text-emerald-400 text-xs pointer-events-none">●</span>
+                <input type="text" id="dash-from-input" autocomplete="off"
+                  placeholder="e.g. Gorakhpur, NDLS, Mumbai"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-8 pr-8 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <button type="button" id="dash-from-clear" onclick="acControllers.from.clear()" class="hidden absolute right-2.5 text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded bg-slate-800">✕</button>
+              </div>
+              <div id="dash-from-dropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl z-40 max-h-60 overflow-y-auto thin-scroll divide-y divide-slate-800/80"></div>
+            </div>
 
-          <!-- Sample Hinglish/Hindi/English Prompts -->
-          <div>
-            <span class="text-[11px] text-slate-500 font-medium block mb-1.5">Try caller questions & follow-ups:</span>
-            <div class="flex flex-wrap gap-1.5 text-[11px]">
-              <button onclick="setAiPrompt('15103 kahan hai?')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition">15103 kahan hai?</button>
-              <button onclick="setAiPrompt('Banaras kab pahunchegi?')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 transition">↳ Banaras kab pahunchegi?</button>
-              <button onclick="setAiPrompt('Malwa Express Bhopal kab aayegi?')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition">Malwa Express (By Name)</button>
-              <button onclick="setAiPrompt('Gorakhpur se Banaras kaunsi train hai?')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition">Gorakhpur → Banaras Trains</button>
+            <!-- Swap Button -->
+            <div class="flex items-center justify-center -my-2 relative z-10">
+              <button type="button" onclick="swapFromToStations()" title="Swap From and To stations"
+                class="px-3 py-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-sky-300 flex items-center space-x-1 shadow transition">
+                <span>⇅</span><span>Swap Stations</span>
+              </button>
+            </div>
+
+            <!-- To Station -->
+            <div class="relative" id="wrap-to-station">
+              <label class="block text-xs font-medium text-slate-400 mb-1">To Station (City / Name / Code)</label>
+              <div class="relative flex items-center">
+                <span class="absolute left-3 text-rose-400 text-xs pointer-events-none">◆</span>
+                <input type="text" id="dash-to-input" autocomplete="off"
+                  placeholder="e.g. Banaras, BPL, Varanasi"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-8 pr-8 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <button type="button" id="dash-to-clear" onclick="acControllers.to.clear()" class="hidden absolute right-2.5 text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded bg-slate-800">✕</button>
+              </div>
+              <div id="dash-to-dropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl z-40 max-h-60 overflow-y-auto thin-scroll divide-y divide-slate-800/80"></div>
             </div>
           </div>
 
-          <div class="flex gap-2">
-            <button onclick="askAiAssistant()" id="ai-submit-btn"
-              class="flex-1 py-3 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-semibold text-sm flex items-center justify-center space-x-2 shadow-lg shadow-sky-600/30 transition">
-              <span id="ai-spinner" class="hidden animate-spin">◌</span>
-              <span id="ai-btn-label">Ask RailSaathi</span>
-            </button>
-            <button onclick="toggleMicRecording()" id="mic-btn"
-              class="px-4 py-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 font-semibold text-sm flex items-center justify-center space-x-1.5 transition"
-              title="Speak in Hindi, Hinglish, or English (Sarvam STT)">
-              <span id="mic-icon">🎤</span>
-              <span id="mic-label">Speak</span>
-            </button>
-          </div>
-          <div class="flex items-center justify-between text-[11px] text-slate-400">
-            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-              <input type="checkbox" id="mic-autostop" checked class="accent-rose-500 rounded">
-              <span>Auto-stop on silence</span>
-            </label>
-            <span id="mic-status" class="hidden text-rose-400 font-medium animate-pulse">Recording...</span>
-          </div>
-        </div>
-
-        <!-- TAB 2: DIRECT TRAIN LOOKUP -->
-        <div id="panel-live" class="hidden space-y-4">
-          <div>
-            <label class="block text-xs font-medium text-slate-400 mb-1.5">Indian Railways Train Number</label>
-            <input type="text" id="train-input" maxlength="5" placeholder="e.g. 15103" value="15103"
-              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-base font-mono text-white focus:outline-none focus:ring-2 focus:ring-sky-500 tracking-wider">
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-400 mb-1.5">Your Station (Optional)</label>
-            <input type="text" id="station-input" placeholder="e.g. BNRS, BPL, MTJ" value="BNRS"
-              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500">
-          </div>
-          <button onclick="fetchTrainData()" id="fetch-btn"
-            class="w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-sm transition shadow-lg shadow-sky-600/30">
-            Track Live Train
+          <button type="button" onclick="searchBetweenStationsDashboard()" id="dash-between-btn"
+            class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-sm flex items-center justify-center space-x-2 shadow-lg shadow-emerald-600/20 transition">
+            <span id="dash-between-spinner" class="hidden animate-spin">◌</span>
+            <span id="dash-between-label">Find Complete Train List →</span>
           </button>
         </div>
 
-        <!-- TAB 3: SIMULATE SCENARIOS -->
-        <div id="panel-sim" class="hidden space-y-3">
-          <label class="block text-xs font-medium text-slate-400">Select Offline Telemetry Scenario:</label>
-          <div class="grid grid-cols-2 gap-2 text-xs">
-            <button onclick="loadScenario('on-time')" class="p-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 text-left transition">
-              <span class="font-semibold block">🟢 Live On-Time</span>
-              <span class="text-[11px] text-slate-400">12919 Malwa • 0m delay</span>
-            </button>
-            <button onclick="loadScenario('delayed')" class="p-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 text-left transition">
-              <span class="font-semibold block">🟡 Delayed Train</span>
-              <span class="text-[11px] text-slate-400">12952 Rajdhani • 25m late</span>
-            </button>
-            <button onclick="loadScenario('stale')" class="p-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 text-left transition">
-              <span class="font-semibold block">🔴 Stale Telemetry</span>
-              <span class="text-[11px] text-slate-400">12002 Shatabdi • >90m old</span>
-            </button>
-            <button onclick="loadScenario('estimated')" class="p-2.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/20 text-left transition">
-              <span class="font-semibold block">🔵 Schedule Estimate</span>
-              <span class="text-[11px] text-slate-400">22436 Vande Bharat</span>
+        <!-- Search Option 2: Spot Train by Name or Number -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col justify-between space-y-5">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-sky-400">Option 2</span>
+                <h2 class="text-base font-bold text-white">📍 Spot Your Train</h2>
+              </div>
+              <span class="text-[11px] text-slate-500">Train + Station Search</span>
+            </div>
+
+            <!-- Train Autocomplete -->
+            <div class="relative" id="wrap-spot-train">
+              <label class="block text-xs font-medium text-slate-400 mb-1">Train Name or Number</label>
+              <div class="relative flex items-center">
+                <span class="absolute left-3 text-sky-400 text-xs pointer-events-none">🚆</span>
+                <input type="text" id="dash-train-input" autocomplete="off"
+                  placeholder="e.g. Malwa, Rajdhani, or 15103"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-8 pr-8 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                <button type="button" id="dash-train-clear" onclick="acControllers.train.clear()" class="hidden absolute right-2.5 text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded bg-slate-800">✕</button>
+              </div>
+              <div id="dash-train-dropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl z-40 max-h-60 overflow-y-auto thin-scroll divide-y divide-slate-800/80"></div>
+            </div>
+
+            <!-- Target Station Autocomplete -->
+            <div class="relative" id="wrap-target-station">
+              <label class="block text-xs font-medium text-slate-400 mb-1">Target / Boarding Station <span class="text-slate-500">(Optional)</span></label>
+              <div class="relative flex items-center">
+                <span class="absolute left-3 text-indigo-400 text-xs pointer-events-none">🎯</span>
+                <input type="text" id="dash-station-input" autocomplete="off"
+                  placeholder="Search station for ETA &amp; platform"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-8 pr-8 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <button type="button" id="dash-station-clear" onclick="acControllers.targetStation.clear()" class="hidden absolute right-2.5 text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded bg-slate-800">✕</button>
+              </div>
+              <div id="dash-station-dropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl z-40 max-h-60 overflow-y-auto thin-scroll divide-y divide-slate-800/80"></div>
+            </div>
+          </div>
+
+          <button type="button" onclick="spotTrainDashboard()" id="dash-spot-btn"
+            class="w-full py-3 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-semibold text-sm flex items-center justify-center space-x-2 shadow-lg shadow-sky-600/20 transition">
+            <span id="dash-spot-spinner" class="hidden animate-spin">◌</span>
+            <span id="dash-spot-label">View Live Status &amp; Route →</span>
+          </button>
+        </div>
+
+        <!-- Search Option 3: Direct Train # Lookup + Offline Simulations -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col justify-between space-y-5">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Option 3</span>
+                <h2 class="text-base font-bold text-white">🔢 Quick Train # &amp; Demo</h2>
+              </div>
+              <span class="text-[11px] text-slate-500">Direct / Offline</span>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-400 mb-1">4 or 5-Digit Train Number</label>
+              <input type="text" id="train-input" maxlength="5" placeholder="e.g. 15103" value="15103"
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2 text-sm font-mono text-white focus:outline-none focus:ring-2 focus:ring-sky-500 tracking-wider">
+            </div>
+
+            <div class="relative" id="wrap-direct-station">
+              <label class="block text-xs font-medium text-slate-400 mb-1">Station (Search by Name or Code)</label>
+              <div class="relative flex items-center">
+                <input type="text" id="station-input" autocomplete="off" placeholder="e.g. BNRS, BPL, Mathura" value="BNRS"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-3.5 pr-8 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+                <button type="button" id="direct-station-clear" onclick="acControllers.directStation.clear()" class="hidden absolute right-2.5 text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded bg-slate-800">✕</button>
+              </div>
+              <div id="direct-station-dropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl z-40 max-h-60 overflow-y-auto thin-scroll divide-y divide-slate-800/80"></div>
+            </div>
+
+            <button type="button" onclick="fetchTrainData()" id="fetch-btn"
+              class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-sm transition shadow-lg shadow-sky-600/20">
+              Track Train # →
             </button>
           </div>
+
+          <!-- Offline Simulated Scenarios -->
+          <div class="pt-3 border-t border-slate-800 space-y-2">
+            <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">🧪 Or Preview Simulated Telemetry:</span>
+            <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+              <button type="button" onclick="loadScenario('on-time')" class="px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 text-left transition">🟢 On-Time (12919)</button>
+              <button type="button" onclick="loadScenario('delayed')" class="px-2.5 py-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 text-left transition">🟡 Delayed (12952)</button>
+              <button type="button" onclick="loadScenario('stale')" class="px-2.5 py-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 text-left transition">🔴 Stale (12002)</button>
+              <button type="button" onclick="loadScenario('estimated')" class="px-2.5 py-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/20 text-left transition">🔵 Estimated (22436)</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- PAGE 2: FRESH COMPLETE RESULTS LIST PAGE (Between Stations)         -->
+    <!-- =================================================================== -->
+    <section id="page-results" class="hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center gap-3">
+          <button type="button" onclick="navigateTo('home')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition">
+            ← Back to Search
+          </button>
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Complete Train Search Results</span>
+            <h2 id="results-title" class="text-lg sm:text-xl font-bold text-white">-</h2>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="results-count-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">0 Trains</span>
+          <button type="button" onclick="askVoiceAboutBetweenRoute()" class="px-3 py-1.5 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/40 text-indigo-200 border border-indigo-500/40 text-xs font-semibold transition">
+            🎙️ Ask AI About Route
+          </button>
         </div>
       </div>
 
-      <!-- Sarvam AI Voice Settings & Audio Controls -->
-      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-          <div class="flex items-center space-x-2">
-            <span class="text-xl">🔊</span>
-            <div>
-              <h3 class="text-sm font-semibold text-white">Sarvam AI Voice Output</h3>
-              <p class="text-[11px] text-slate-400">Bulbul TTS for natural Hindi, Hinglish & Indian English</p>
-            </div>
-          </div>
-          <div id="waveform" class="flex items-center h-8 px-2 py-1 bg-slate-950 rounded-lg border border-slate-800">
-            <div class="wave-bar" style="height: 6px;"></div>
-            <div class="wave-bar" style="height: 10px;"></div>
-            <div class="wave-bar" style="height: 18px;"></div>
-            <div class="wave-bar" style="height: 14px;"></div>
-            <div class="wave-bar" style="height: 22px;"></div>
-            <div class="wave-bar" style="height: 12px;"></div>
-            <div class="wave-bar" style="height: 8px;"></div>
-            <div class="wave-bar" style="height: 6px;"></div>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-4 text-xs">
-          <div>
-            <label class="block font-medium text-slate-400 mb-1">Sarvam Speaker (bulbul:v3)</label>
-            <select id="sarvam-speaker" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:ring-1 focus:ring-sky-500">
-              <option value="priya">Priya (Female - Warm)</option>
-              <option value="shubh">Shubh (Male - Clear)</option>
-              <option value="ritu">Ritu (Female)</option>
-              <option value="rahul">Rahul (Male)</option>
-              <option value="kavya">Kavya (Female)</option>
-              <option value="amit">Amit (Male)</option>
-              <option value="simran">Simran (Female)</option>
-            </select>
-          </div>
-          <div>
-            <label class="block font-medium text-slate-400 mb-1">Language Override</label>
-            <select id="sarvam-lang" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:ring-1 focus:ring-sky-500">
-              <option value="">Auto (Detect from Input)</option>
-              <option value="hi-IN">Hindi / Hinglish (hi-IN)</option>
-              <option value="en-IN">Indian English (en-IN)</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="text-xs">
-          <div class="flex justify-between mb-1">
-            <span class="text-slate-400 font-medium">Speech Pace</span>
-            <span id="pace-val" class="text-sky-400 font-mono">1.0x</span>
-          </div>
-          <input type="range" id="pace-slider" min="0.7" max="1.5" step="0.05" value="1.0" class="w-full accent-sky-500">
-        </div>
-
-        <!-- HTML5 Audio Player for Sarvam WAV -->
-        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
-          <div class="flex items-center justify-between text-[11px]">
-            <span id="tts-status-text" class="text-slate-400">Waiting for query...</span>
-            <button onclick="replayAudio()" class="text-sky-400 hover:text-sky-300 font-semibold">↻ Replay</button>
-          </div>
-          <audio id="sarvam-audio-player" controls class="w-full h-9"></audio>
-        </div>
-
-        <!-- Browser Fallback Button -->
-        <button onclick="browserFallbackSpeak()" class="w-full py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-medium transition">
-          🔈 Play with Browser SpeechSynthesis (Fallback)
+      <!-- Summary Banner -->
+      <div class="bg-slate-900/70 border border-emerald-500/30 rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <p id="results-summary-text" class="text-sm text-slate-200">-</p>
+        <button type="button" onclick="speakSummaryText(document.getElementById('results-summary-text').textContent)" class="px-3 py-1.5 rounded-lg bg-sky-600/20 hover:bg-sky-600/35 text-sky-300 border border-sky-500/30 text-xs font-semibold transition">
+          🔊 Hear Summary
         </button>
       </div>
 
-    </div>
+      <!-- Filter & Sort Controls -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input type="text" id="between-filter-input" oninput="renderFilteredBetweenTrains()"
+            placeholder="Filter complete list by train number, name, or type..."
+            class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <select id="between-sort-select" onchange="renderFilteredBetweenTrains()"
+            class="bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="default">Sort: Default Order</option>
+            <option value="departure">Sort: Earliest Departure</option>
+            <option value="duration">Sort: Shortest Duration</option>
+            <option value="number">Sort: Train Number</option>
+          </select>
+        </div>
 
-    <!-- Right Column: AI Understanding + Spoken Reply + Train Details (7 cols) -->
-    <div class="lg:col-span-7 space-y-6">
+        <!-- Complete Train List -->
+        <div id="between-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+    </section>
 
-      <!-- Gemini NLU Insight Bar -->
-      <div id="nlu-bar" class="hidden bg-slate-900/90 border border-indigo-500/30 rounded-2xl p-4 shadow-lg">
-        <div class="text-[11px] uppercase tracking-wider font-bold text-indigo-400 mb-2">🧠 Gemini NLU Understanding</div>
-        <div class="flex flex-wrap gap-2 text-xs font-mono">
-          <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300">Intent: <strong id="nlu-intent" class="text-white">-</strong></span>
-          <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300">Train: <strong id="nlu-train" class="text-sky-400">-</strong></span>
-          <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300">Station: <strong id="nlu-station" class="text-emerald-400">-</strong></span>
-          <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300">Language: <strong id="nlu-lang" class="text-amber-400">-</strong></span>
+    <!-- =================================================================== -->
+    <!-- PAGE 3: FRESH LIVE TRAIN DETAIL & ROUTE TIMELINE PAGE               -->
+    <!-- =================================================================== -->
+    <section id="page-train" class="hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="train-back-results-btn" onclick="navigateTo('results')" class="hidden px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-200 border border-emerald-500/30 text-xs font-semibold transition">
+            ← Back to Train List
+          </button>
+          <button type="button" onclick="navigateTo('home')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition">
+            ← Back to Search Hub
+          </button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <button type="button" onclick="refreshCurrentTrain()" id="train-refresh-btn"
+            class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 font-semibold transition">
+            ↻ Refresh Live
+          </button>
+          <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-300 cursor-pointer select-none">
+            <input type="checkbox" id="auto-refresh-toggle" onchange="toggleAutoRefresh()" class="accent-sky-500 rounded">
+            <span>Auto (30s)</span>
+          </label>
+          <button type="button" onclick="speakSummaryText(currentTrainPageData?.voice_summary || '')"
+            class="px-3 py-1.5 rounded-xl bg-sky-600/20 hover:bg-sky-600/35 text-sky-300 border border-sky-500/30 font-semibold transition">
+            🔊 Speak Status
+          </button>
+          <button type="button" onclick="askVoiceAboutCurrentTrain()"
+            class="px-3 py-1.5 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/40 text-indigo-200 border border-indigo-500/40 font-semibold transition">
+            🎙️ Ask AI Chatbot
+          </button>
         </div>
       </div>
 
-      <!-- Spoken Reply Bubble -->
-      <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-sky-950/40 border-2 border-sky-500/30 rounded-2xl p-6 shadow-2xl">
-        <div class="flex items-center justify-between mb-3">
-          <div class="flex items-center space-x-2">
-            <span class="flex h-3 w-3 relative">
-              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
-              <span class="relative inline-flex rounded-full h-3 w-3 bg-sky-500"></span>
-            </span>
-            <span class="text-xs font-bold uppercase tracking-wider text-sky-400">RailSaathi Spoken Response</span>
-          </div>
-          <span id="freshness-badge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">
-            READY
-          </span>
-        </div>
-
-        <div class="bg-slate-950/70 border border-slate-800/80 rounded-xl p-5">
-          <p id="voice-summary-text" class="text-lg font-medium text-slate-100 leading-relaxed">
-            Ask a railway question on the left to see Gemini understanding, live RailRadar data, and Sarvam AI speech output.
-          </p>
-        </div>
-
-        <div class="flex items-center justify-between text-xs text-slate-400 pt-2.5 px-1">
-          <span id="source-tag" class="text-slate-500 font-mono">Source: -</span>
-        </div>
-      </div>
-
-      <!-- Target Station Card -->
-      <div id="target-station-card" class="hidden bg-gradient-to-r from-slate-900 to-indigo-950/40 border border-indigo-500/40 rounded-2xl p-6 shadow-xl space-y-4">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-          <div>
-            <span class="text-xs uppercase font-bold tracking-wider text-indigo-400">🎯 Target Station Arrival</span>
-            <h3 id="target-station-title" class="text-lg font-bold text-white">-</h3>
-          </div>
-          <span id="target-status-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">-</span>
-        </div>
-
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-          <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800">
-            <span class="text-slate-400 block mb-1">Expected Arrival</span>
-            <span id="target-eta" class="text-base font-bold text-emerald-400 font-mono">-</span>
-          </div>
-          <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800">
-            <span class="text-slate-400 block mb-1">Scheduled Time</span>
-            <span id="target-sched" class="text-base font-semibold text-slate-200 font-mono">-</span>
-          </div>
-          <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800">
-            <span class="text-slate-400 block mb-1">Platform</span>
-            <span id="target-platform" class="text-base font-bold text-sky-400 font-mono">-</span>
-          </div>
-          <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800">
-            <span class="text-slate-400 block mb-1">Stops Left</span>
-            <span id="target-stops-left" class="text-base font-bold text-amber-400 font-mono">-</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Trains Between Stations Card -->
-      <div id="between-card" class="hidden bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-6 shadow-xl space-y-4">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-          <div>
-            <span class="text-xs uppercase font-bold tracking-wider text-emerald-400">🛤️ Trains Between Stations</span>
-            <h3 id="between-title" class="text-lg font-bold text-white">-</h3>
-          </div>
-          <span id="between-count-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">0 Trains</span>
-        </div>
-        <div class="overflow-x-auto max-h-64 overflow-y-auto border border-slate-800 rounded-xl">
-          <table class="w-full text-left text-xs">
-            <thead class="text-[11px] text-slate-400 uppercase bg-slate-950 sticky top-0">
-              <tr>
-                <th class="py-2 px-3">Train</th>
-                <th class="py-2 px-3">Dep</th>
-                <th class="py-2 px-3">Arr</th>
-                <th class="py-2 px-3">Dur</th>
-                <th class="py-2 px-3">Action</th>
-              </tr>
-            </thead>
-            <tbody id="between-table-body" class="divide-y divide-slate-800/60 font-mono"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- Train Telemetry Card -->
-      <div id="telemetry-card" class="hidden bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
-          <div>
-            <div class="flex items-center space-x-2">
-              <span id="train-number" class="text-2xl font-black font-mono text-white">-</span>
+      <!-- Train Summary Hero -->
+      <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-sky-950/40 border border-sky-500/30 rounded-2xl p-6 shadow-2xl space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span id="td-train-number" class="text-2xl sm:text-3xl font-black font-mono text-white">-</span>
               <span class="text-slate-500">•</span>
-              <h3 id="train-name" class="text-xl font-bold text-slate-200">-</h3>
+              <h2 id="td-train-name" class="text-xl sm:text-2xl font-bold text-slate-100">-</h2>
             </div>
-            <p id="exact-location-desc" class="text-xs text-sky-400 font-medium mt-1">-</p>
+            <p id="td-location-desc" class="text-sm text-sky-400 font-medium">-</p>
+            <p id="td-updated-desc" class="text-xs text-slate-500 font-mono hidden">-</p>
           </div>
-          <div id="status-pill" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-            <span id="status-text">-</span>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-950/70 border border-slate-800/80 rounded-xl p-4">
-          <div>
-            <span class="text-xs text-slate-500 block">⏮️ Last Reported Station</span>
-            <span id="last-station-name" class="text-sm font-bold text-white">-</span>
-          </div>
-          <div class="sm:border-l sm:border-slate-800 sm:pl-4">
-            <span class="text-xs text-slate-500 block">⏭️ Next Upcoming Halt</span>
-            <span id="next-station-name" class="text-sm font-bold text-sky-400">-</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="td-freshness-badge" class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">-</span>
+            <span id="td-status-pill" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">-</span>
           </div>
         </div>
 
-        <!-- Route Halts Table -->
-        <div class="overflow-x-auto max-h-64 overflow-y-auto border border-slate-800 rounded-xl">
-          <table class="w-full text-left text-xs">
-            <thead class="text-[11px] text-slate-400 uppercase bg-slate-950 sticky top-0">
-              <tr>
-                <th class="py-2 px-3">Station</th>
-                <th class="py-2 px-3">Sched</th>
-                <th class="py-2 px-3">Expected</th>
-                <th class="py-2 px-3">PF</th>
-                <th class="py-2 px-3">Status</th>
-              </tr>
-            </thead>
-            <tbody id="stations-table-body" class="divide-y divide-slate-800/60 font-mono"></tbody>
-          </table>
+        <div class="bg-slate-950/70 border border-slate-800/80 rounded-xl p-4">
+          <p id="td-voice-summary" class="text-sm sm:text-base text-slate-200 leading-relaxed">-</p>
+        </div>
+
+        <!-- Journey Progress Bar -->
+        <div id="td-jp-box" class="hidden bg-slate-950/70 border border-slate-800/80 rounded-xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between text-xs">
+            <div>
+              <span id="td-jp-origin" class="font-semibold text-slate-200">-</span>
+              <span class="text-slate-500 mx-1.5">→</span>
+              <span id="td-jp-dest" class="font-semibold text-slate-200">-</span>
+            </div>
+            <span id="td-jp-stats" class="text-xs font-mono text-sky-400">-</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="td-jp-bar" class="h-full bg-gradient-to-r from-emerald-500 via-sky-500 to-indigo-500 transition-all duration-500" style="width: 0%"></div>
+          </div>
         </div>
       </div>
 
-      <!-- Raw JSON Inspector -->
-      <details class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 text-xs group">
-        <summary class="font-semibold text-slate-400 hover:text-white cursor-pointer flex items-center justify-between select-none">
-          <span>⚙️ Raw API JSON Response</span>
-          <span class="text-sky-500 group-open:rotate-180 transition-transform">▼</span>
-        </summary>
-        <div class="mt-3 relative">
-          <pre id="json-viewer" class="bg-slate-950 p-4 rounded-xl text-slate-300 overflow-x-auto text-[11px] max-h-72 border border-slate-800">{}</pre>
-          <button onclick="copyJson()" class="absolute right-3 top-3 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] border border-slate-700">Copy</button>
-        </div>
-      </details>
+      <!-- Detail Grid: Left = Target Station + Checkpoints, Right = Full Route Timeline -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 space-y-5">
+          <!-- Target Station Card -->
+          <div id="td-target-card" class="hidden bg-gradient-to-r from-slate-900 to-indigo-950/40 border border-indigo-500/40 rounded-2xl p-6 shadow-xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <span class="text-xs uppercase font-bold tracking-wider text-indigo-400">🎯 Target Station Arrival</span>
+                <h3 id="td-target-title" class="text-lg font-bold text-white">-</h3>
+              </div>
+              <span id="td-target-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">-</span>
+            </div>
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+                <span class="text-slate-400 block mb-1">Expected Arrival</span>
+                <span id="td-target-eta" class="text-base font-bold text-emerald-400 font-mono">-</span>
+              </div>
+              <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+                <span class="text-slate-400 block mb-1">Scheduled Time</span>
+                <span id="td-target-sched" class="text-base font-semibold text-slate-200 font-mono">-</span>
+              </div>
+              <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+                <span class="text-slate-400 block mb-1">Platform</span>
+                <span id="td-target-platform" class="text-base font-bold text-sky-400 font-mono">-</span>
+              </div>
+              <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+                <span class="text-slate-400 block mb-1">Stops Left</span>
+                <span id="td-target-stops" class="text-base font-bold text-amber-400 font-mono">-</span>
+              </div>
+            </div>
+          </div>
 
-    </div>
+          <!-- Last & Next Station -->
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
+              <span class="text-xs text-slate-500 block">⏮️ Last Reported Station</span>
+              <span id="td-last-station" class="text-sm font-bold text-white">-</span>
+            </div>
+            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
+              <span class="text-xs text-slate-500 block">⏭️ Next Upcoming Halt</span>
+              <span id="td-next-station" class="text-sm font-bold text-sky-400">-</span>
+            </div>
+            <p class="text-[11px] text-slate-400">Source: <span id="td-source-tag" class="font-mono text-slate-300">-</span></p>
+          </div>
+
+          <!-- Raw JSON -->
+          <details class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 text-xs group">
+            <summary class="font-semibold text-slate-400 hover:text-white cursor-pointer flex items-center justify-between select-none">
+              <span>⚙️ Raw API JSON</span>
+              <span class="text-sky-500 group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-3 relative">
+              <pre id="td-json-viewer" class="bg-slate-950 p-4 rounded-xl text-slate-300 overflow-x-auto text-[11px] max-h-72 border border-slate-800">{}</pre>
+            </div>
+          </details>
+        </div>
+
+        <!-- Right: Complete Route Timeline / Table -->
+        <div class="lg:col-span-7 bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-bold text-white">🗺️ Live Route &amp; Station Timeline</h3>
+              <p class="text-xs text-slate-400">Click any station below to inspect its live ETA &amp; platform.</p>
+            </div>
+            <div class="flex rounded-xl bg-slate-950 p-1 border border-slate-800 text-xs">
+              <button type="button" id="td-view-timeline-btn" onclick="setRouteViewMode('td', 'timeline')" class="px-3 py-1 rounded-lg font-semibold bg-sky-600 text-white">Timeline</button>
+              <button type="button" id="td-view-table-btn" onclick="setRouteViewMode('td', 'table')" class="px-3 py-1 rounded-lg font-medium text-slate-400 hover:text-white">Table</button>
+            </div>
+          </div>
+
+          <input type="text" id="td-route-filter" oninput="renderRouteStationsFor('td')"
+            placeholder="Search station on route (name or code)..."
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500">
+
+          <div id="td-timeline-wrapper" class="max-h-[540px] overflow-y-auto thin-scroll pr-1">
+            <div id="td-timeline" class="relative pl-6 space-y-1.5"></div>
+          </div>
+
+          <div id="td-table-wrapper" class="hidden overflow-x-auto max-h-[540px] overflow-y-auto thin-scroll border border-slate-800 rounded-xl">
+            <table class="w-full text-left text-xs">
+              <thead class="text-[11px] text-slate-400 uppercase bg-slate-950 sticky top-0">
+                <tr>
+                  <th class="py-2.5 px-3">Station</th>
+                  <th class="py-2.5 px-3">Sched</th>
+                  <th class="py-2.5 px-3">Expected</th>
+                  <th class="py-2.5 px-3">PF</th>
+                  <th class="py-2.5 px-3">Status</th>
+                </tr>
+              </thead>
+              <tbody id="td-table-body" class="divide-y divide-slate-800/60 font-mono"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- PAGE 4: DEDICATED AI VOICE CHATBOT PAGE                             -->
+    <!-- =================================================================== -->
+    <section id="page-voice-chat" class="hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+        <div class="flex items-center gap-3">
+          <button type="button" onclick="navigateTo('home')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition">
+            ← Back to Search Hub
+          </button>
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-sky-400">Conversational Voice Assistant</span>
+            <h2 class="text-lg sm:text-xl font-bold text-white">🎙️ RailSaathi AI Voice Chatbot</h2>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 text-xs">
+          <span class="font-mono text-slate-400">Session: <strong id="session-id-label" class="text-sky-400">new</strong></span>
+          <button type="button" onclick="resetSession()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold transition">
+            ↻ New Conversation
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left (5 cols): Voice Command Mic + Chat Thread + Sarvam Voice Controls -->
+        <div class="lg:col-span-5 space-y-6">
+
+          <!-- Voice Command & Text Input Card -->
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+            <!-- Big Voice Mic CTA -->
+            <div class="bg-gradient-to-br from-rose-950/30 via-slate-950 to-sky-950/30 border border-rose-500/30 rounded-2xl p-4 text-center space-y-3">
+              <button type="button" onclick="toggleMicRecording()" id="mic-btn"
+                class="w-full py-4 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 text-rose-200 border border-rose-500/40 font-bold text-base flex items-center justify-center space-x-2.5 transition">
+                <span id="mic-icon" class="text-xl">🎤</span>
+                <span id="mic-label">Tap to Speak Voice Command</span>
+              </button>
+              <div class="flex items-center justify-between text-[11px] text-slate-400 px-1">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                  <input type="checkbox" id="mic-autostop" checked class="accent-rose-500 rounded">
+                  <span>Auto-stop on silence</span>
+                </label>
+                <span id="mic-status" class="hidden text-rose-400 font-semibold animate-pulse">Listening...</span>
+              </div>
+            </div>
+
+            <!-- Multi-turn Chat Thread -->
+            <div id="chat-history-box" class="bg-slate-950/90 border border-slate-800 rounded-xl p-3.5 h-56 overflow-y-auto thin-scroll space-y-2.5 text-xs">
+              <div class="text-slate-500 text-center py-12">Speak a voice command or ask a question below to start.</div>
+            </div>
+
+            <!-- Text Command Fallback -->
+            <div class="space-y-2">
+              <textarea id="ai-text-input" rows="2" placeholder="Or type a command in Hindi, Hinglish, or English..."
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500 resize-none">15103 Banaras kab pahunchegi?</textarea>
+              <button type="button" onclick="askAiAssistant()" id="ai-submit-btn"
+                class="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-semibold text-sm flex items-center justify-center space-x-2 shadow-lg shadow-sky-600/20 transition">
+                <span id="ai-spinner" class="hidden animate-spin">◌</span>
+                <span id="ai-btn-label">Send Command to RailSaathi</span>
+              </button>
+            </div>
+
+            <!-- Quick Follow-Up Voice/Text Chips -->
+            <div>
+              <span class="text-[11px] text-slate-500 font-medium block mb-1.5">Try voice commands &amp; follow-ups:</span>
+              <div class="flex flex-wrap gap-1.5 text-[11px]">
+                <button type="button" onclick="setAiPrompt('15103 kahan hai?'); askAiAssistant();" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition">15103 kahan hai?</button>
+                <button type="button" onclick="setAiPrompt('Banaras kab pahunchegi?'); askAiAssistant();" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 transition">↳ Banaras kab pahunchegi?</button>
+                <button type="button" onclick="setAiPrompt('Platform kaunsa hai?'); askAiAssistant();" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-violet-300 border border-slate-700 transition">↳ Platform kaunsa hai?</button>
+                <button type="button" onclick="setAiPrompt('Malwa Express Bhopal kab aayegi?'); askAiAssistant();" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition">Malwa Express</button>
+                <button type="button" onclick="setAiPrompt('Gorakhpur se Banaras kaunsi train hai?'); askAiAssistant();" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition">Gorakhpur → Banaras</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sarvam AI Voice Settings & Player -->
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div class="flex items-center space-x-2">
+                <span class="text-lg">🔊</span>
+                <div>
+                  <h3 class="text-sm font-semibold text-white">Sarvam AI Voice Output</h3>
+                  <p class="text-[11px] text-slate-400">Bulbul TTS (Hindi, Hinglish &amp; English)</p>
+                </div>
+              </div>
+              <div id="waveform" class="flex items-center h-8 px-2 py-1 bg-slate-950 rounded-lg border border-slate-800">
+                <div class="wave-bar" style="height: 6px;"></div>
+                <div class="wave-bar" style="height: 10px;"></div>
+                <div class="wave-bar" style="height: 18px;"></div>
+                <div class="wave-bar" style="height: 14px;"></div>
+                <div class="wave-bar" style="height: 22px;"></div>
+                <div class="wave-bar" style="height: 12px;"></div>
+                <div class="wave-bar" style="height: 8px;"></div>
+                <div class="wave-bar" style="height: 6px;"></div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label class="block font-medium text-slate-400 mb-1">Speaker (bulbul:v3)</label>
+                <select id="sarvam-speaker" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-slate-200 focus:outline-none focus:ring-1 focus:ring-sky-500">
+                  <option value="priya">Priya (Female - Warm)</option>
+                  <option value="shubh">Shubh (Male - Clear)</option>
+                  <option value="ritu">Ritu (Female)</option>
+                  <option value="rahul">Rahul (Male)</option>
+                  <option value="kavya">Kavya (Female)</option>
+                  <option value="amit">Amit (Male)</option>
+                  <option value="simran">Simran (Female)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-medium text-slate-400 mb-1">Language Override</label>
+                <select id="sarvam-lang" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-slate-200 focus:outline-none focus:ring-1 focus:ring-sky-500">
+                  <option value="">Auto (Detect)</option>
+                  <option value="hi-IN">Hindi / Hinglish (hi-IN)</option>
+                  <option value="en-IN">Indian English (en-IN)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="text-xs">
+              <div class="flex justify-between mb-1">
+                <span class="text-slate-400 font-medium">Speech Pace</span>
+                <span id="pace-val" class="text-sky-400 font-mono">1.0x</span>
+              </div>
+              <input type="range" id="pace-slider" min="0.7" max="1.5" step="0.05" value="1.0" class="w-full accent-sky-500">
+            </div>
+
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
+              <div class="flex items-center justify-between text-[11px]">
+                <span id="tts-status-text" class="text-slate-400">Waiting for voice command...</span>
+                <button type="button" onclick="replayAudio()" class="text-sky-400 hover:text-sky-300 font-semibold">↻ Replay</button>
+              </div>
+              <audio id="sarvam-audio-player" controls class="w-full h-9"></audio>
+            </div>
+
+            <button type="button" onclick="browserFallbackSpeak()" class="w-full py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-medium transition">
+              🔈 Play with Browser SpeechSynthesis (Fallback)
+            </button>
+          </div>
+        </div>
+
+        <!-- Right (7 cols): All Structured Live Details from Voice Command -->
+        <div class="lg:col-span-7 space-y-6">
+
+          <!-- Gemini NLU Insight Bar -->
+          <div id="vc-nlu-bar" class="hidden bg-slate-900/90 border border-indigo-500/30 rounded-2xl p-4 shadow-lg">
+            <div class="text-[11px] uppercase tracking-wider font-bold text-indigo-400 mb-2">🧠 Gemini NLU Understanding</div>
+            <div class="flex flex-wrap gap-2 text-xs font-mono">
+              <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300">Intent: <strong id="vc-nlu-intent" class="text-white">-</strong></span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300">Train: <strong id="vc-nlu-train" class="text-sky-400">-</strong></span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300">Station: <strong id="vc-nlu-station" class="text-emerald-400">-</strong></span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300">Language: <strong id="vc-nlu-lang" class="text-amber-400">-</strong></span>
+            </div>
+          </div>
+
+          <!-- Spoken Reply Bubble -->
+          <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-sky-950/40 border-2 border-sky-500/30 rounded-2xl p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center space-x-2">
+                <span class="flex h-3 w-3 relative">
+                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
+                  <span class="relative inline-flex rounded-full h-3 w-3 bg-sky-500"></span>
+                </span>
+                <span class="text-xs font-bold uppercase tracking-wider text-sky-400">RailSaathi Spoken Response</span>
+              </div>
+              <span id="vc-freshness-badge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">READY</span>
+            </div>
+            <div class="bg-slate-950/70 border border-slate-800/80 rounded-xl p-5">
+              <p id="vc-reply-text" class="text-base sm:text-lg font-medium text-slate-100 leading-relaxed">
+                Tap "Tap to Speak Voice Command" and ask about any train, live location, station ETA, or trains between two cities.
+              </p>
+            </div>
+            <div class="flex items-center justify-between text-xs text-slate-400 pt-2.5 px-1">
+              <span id="vc-source-tag" class="text-slate-500 font-mono">Source: -</span>
+            </div>
+          </div>
+
+          <!-- Trains Between Stations inside Voice Chatbot -->
+          <div id="vc-between-card" class="hidden bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-6 shadow-xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <span class="text-xs uppercase font-bold tracking-wider text-emerald-400">🛤️ Trains Between Stations</span>
+                <h3 id="vc-between-title" class="text-lg font-bold text-white">-</h3>
+              </div>
+              <span id="vc-between-count" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">0 Trains</span>
+            </div>
+            <div id="vc-between-list" class="space-y-2.5 max-h-80 overflow-y-auto thin-scroll pr-1"></div>
+          </div>
+
+          <!-- Target Station Arrival Card inside Voice Chatbot -->
+          <div id="vc-target-card" class="hidden bg-gradient-to-r from-slate-900 to-indigo-950/40 border border-indigo-500/40 rounded-2xl p-6 shadow-xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <span class="text-xs uppercase font-bold tracking-wider text-indigo-400">🎯 Target Station Arrival</span>
+                <h3 id="vc-target-title" class="text-lg font-bold text-white">-</h3>
+              </div>
+              <span id="vc-target-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">-</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+                <span class="text-slate-400 block mb-1">Expected Arrival</span>
+                <span id="vc-target-eta" class="text-base font-bold text-emerald-400 font-mono">-</span>
+              </div>
+              <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+                <span class="text-slate-400 block mb-1">Scheduled Time</span>
+                <span id="vc-target-sched" class="text-base font-semibold text-slate-200 font-mono">-</span>
+              </div>
+              <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+                <span class="text-slate-400 block mb-1">Platform</span>
+                <span id="vc-target-platform" class="text-base font-bold text-sky-400 font-mono">-</span>
+              </div>
+              <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+                <span class="text-slate-400 block mb-1">Stops Left</span>
+                <span id="vc-target-stops" class="text-base font-bold text-amber-400 font-mono">-</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Train Telemetry & Route Timeline inside Voice Chatbot -->
+          <div id="vc-telemetry-card" class="hidden bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+              <div>
+                <div class="flex items-center space-x-2">
+                  <span id="vc-train-number" class="text-2xl font-black font-mono text-white">-</span>
+                  <span class="text-slate-500">•</span>
+                  <h3 id="vc-train-name" class="text-xl font-bold text-slate-200">-</h3>
+                </div>
+                <p id="vc-location-desc" class="text-xs text-sky-400 font-medium mt-1">-</p>
+              </div>
+              <span id="vc-status-pill" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">-</span>
+            </div>
+
+            <div id="vc-jp-box" class="hidden bg-slate-950/70 border border-slate-800/80 rounded-xl p-4 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <div>
+                  <span id="vc-jp-origin" class="font-semibold text-slate-200">-</span>
+                  <span class="text-slate-500 mx-1.5">→</span>
+                  <span id="vc-jp-dest" class="font-semibold text-slate-200">-</span>
+                </div>
+                <span id="vc-jp-stats" class="text-[11px] font-mono text-sky-400">-</span>
+              </div>
+              <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div id="vc-jp-bar" class="h-full bg-gradient-to-r from-emerald-500 via-sky-500 to-indigo-500" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-950/70 border border-slate-800/80 rounded-xl p-4">
+              <div>
+                <span class="text-xs text-slate-500 block">⏮️ Last Reported Station</span>
+                <span id="vc-last-station" class="text-sm font-bold text-white">-</span>
+              </div>
+              <div class="sm:border-l sm:border-slate-800 sm:pl-4">
+                <span class="text-xs text-slate-500 block">⏭️ Next Upcoming Halt</span>
+                <span id="vc-next-station" class="text-sm font-bold text-sky-400">-</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <input type="text" id="vc-route-filter" oninput="renderRouteStationsFor('vc')"
+                placeholder="Search station on route..."
+                class="flex-1 min-w-[180px] bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-sky-500">
+              <div class="flex rounded-xl bg-slate-950 p-1 border border-slate-800 text-[11px]">
+                <button type="button" id="vc-view-timeline-btn" onclick="setRouteViewMode('vc', 'timeline')" class="px-3 py-1 rounded-lg font-semibold bg-sky-600 text-white">Timeline</button>
+                <button type="button" id="vc-view-table-btn" onclick="setRouteViewMode('vc', 'table')" class="px-3 py-1 rounded-lg font-medium text-slate-400 hover:text-white">Table</button>
+              </div>
+            </div>
+
+            <div id="vc-timeline-wrapper" class="max-h-80 overflow-y-auto thin-scroll pr-1">
+              <div id="vc-timeline" class="relative pl-6 space-y-1.5"></div>
+            </div>
+
+            <div id="vc-table-wrapper" class="hidden overflow-x-auto max-h-80 overflow-y-auto thin-scroll border border-slate-800 rounded-xl">
+              <table class="w-full text-left text-xs">
+                <thead class="text-[11px] text-slate-400 uppercase bg-slate-950 sticky top-0">
+                  <tr>
+                    <th class="py-2 px-3">Station</th>
+                    <th class="py-2 px-3">Sched</th>
+                    <th class="py-2 px-3">Expected</th>
+                    <th class="py-2 px-3">PF</th>
+                    <th class="py-2 px-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="vc-table-body" class="divide-y divide-slate-800/60 font-mono"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Raw JSON Inspector -->
+          <details class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 text-xs group">
+            <summary class="font-semibold text-slate-400 hover:text-white cursor-pointer flex items-center justify-between select-none">
+              <span>⚙️ Raw Voice Assistant JSON</span>
+              <span class="text-sky-500 group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-3 relative">
+              <pre id="vc-json-viewer" class="bg-slate-950 p-4 rounded-xl text-slate-300 overflow-x-auto text-[11px] max-h-72 border border-slate-800">{}</pre>
+            </div>
+          </details>
+
+        </div>
+      </div>
+    </section>
 
   </main>
 
   <script>
+    // -------------------------------------------------------------------------
+    // Global State
+    // -------------------------------------------------------------------------
+    const PAGES = ['home', 'results', 'train', 'voice-chat'];
+    let currentPage = 'home';
+
     let currentSpokenText = '';
     let activeSessionId = null;
     let mediaRecorder = null;
@@ -424,6 +812,14 @@
     let isRecording = false;
     let micAudioCtx = null;
     let micSilenceTimer = null;
+
+    let currentBetweenResponse = null;
+    let currentTrainPageData = null;
+    let currentVoiceTrainData = null;
+    let currentTrackContext = null; // { mode: 'live' | 'simulate', trainNumber, scenario, stationCode }
+    let autoRefreshTimer = null;
+    let chatHasMessages = false;
+
     const audioPlayer = document.getElementById('sarvam-audio-player');
     const waveform = document.getElementById('waveform');
 
@@ -435,6 +831,424 @@
       document.getElementById('pace-val').textContent = `${e.target.value}x`;
     });
 
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // -------------------------------------------------------------------------
+    // Multi-Page Hash Router
+    // -------------------------------------------------------------------------
+    function showPage(pageName, { pushHash = true } = {}) {
+      const target = PAGES.includes(pageName) ? pageName : 'home';
+      currentPage = target;
+
+      PAGES.forEach((p) => {
+        const el = document.getElementById(`page-${p}`);
+        if (el) {
+          el.classList.toggle('hidden', p !== target);
+        }
+      });
+
+      const navHome = document.getElementById('nav-home');
+      const navVoice = document.getElementById('nav-voice-chat');
+      if (target === 'voice-chat') {
+        navHome.className = 'px-3 py-1.5 rounded-lg font-medium text-slate-300 hover:text-white transition';
+        navVoice.className = 'px-3 py-1.5 rounded-lg font-semibold bg-gradient-to-r from-sky-600 to-indigo-600 text-white transition';
+      } else {
+        navHome.className = 'px-3 py-1.5 rounded-lg font-semibold bg-sky-600 text-white transition';
+        navVoice.className = 'px-3 py-1.5 rounded-lg font-medium text-slate-300 hover:text-white transition';
+      }
+
+      if (target !== 'train' && autoRefreshTimer) {
+        clearInterval(autoRefreshTimer);
+        autoRefreshTimer = null;
+        const chk = document.getElementById('auto-refresh-toggle');
+        if (chk) chk.checked = false;
+      }
+
+      if (pushHash) {
+        const expectedHash = `#/${target}`;
+        if (window.location.hash !== expectedHash) {
+          window.location.hash = expectedHash;
+        }
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function navigateTo(pageName) {
+      if (pageName === 'results' && !currentBetweenResponse) {
+        showPage('home');
+        return;
+      }
+      if (pageName === 'train' && !currentTrainPageData) {
+        showPage('home');
+        return;
+      }
+      showPage(pageName, { pushHash: true });
+    }
+
+    window.addEventListener('hashchange', () => {
+      const hashPage = (window.location.hash || '').replace(/^#\/?/, '') || 'home';
+      if (hashPage === 'results' && !currentBetweenResponse) {
+        showPage('home', { pushHash: false });
+      } else if (hashPage === 'train' && !currentTrainPageData) {
+        showPage('home', { pushHash: false });
+      } else {
+        showPage(hashPage, { pushHash: false });
+      }
+    });
+
+    // -------------------------------------------------------------------------
+    // LocalStorage Recent History Helpers
+    // -------------------------------------------------------------------------
+    const RECENT_STATIONS_KEY = 'railsaathi_recent_stations';
+    const RECENT_TRAINS_KEY = 'railsaathi_recent_trains';
+
+    function getRecent(key) {
+      try {
+        const raw = localStorage.getItem(key);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveRecentStation(item) {
+      if (!item || !item.station_code) return;
+      try {
+        const list = getRecent(RECENT_STATIONS_KEY).filter((x) => x.station_code !== item.station_code);
+        list.unshift({ station_code: item.station_code, station_name: item.station_name || item.station_code });
+        localStorage.setItem(RECENT_STATIONS_KEY, JSON.stringify(list.slice(0, 6)));
+      } catch (e) {}
+    }
+
+    function saveRecentTrain(item) {
+      if (!item || !item.train_number) return;
+      try {
+        const list = getRecent(RECENT_TRAINS_KEY).filter((x) => x.train_number !== item.train_number);
+        list.unshift({
+          train_number: item.train_number,
+          train_name: item.train_name || `Train ${item.train_number}`,
+          source_code: item.source_code || null,
+          destination_code: item.destination_code || null,
+        });
+        localStorage.setItem(RECENT_TRAINS_KEY, JSON.stringify(list.slice(0, 6)));
+      } catch (e) {}
+    }
+
+    // -------------------------------------------------------------------------
+    // Reusable Debounced Autocomplete Controller (Stations & Trains)
+    // -------------------------------------------------------------------------
+    class SearchAutocomplete {
+      constructor({ inputId, dropdownId, clearBtnId, wrapperId, kind, onSelect, onSubmitRaw }) {
+        this.input = document.getElementById(inputId);
+        this.dropdown = document.getElementById(dropdownId);
+        this.clearBtn = clearBtnId ? document.getElementById(clearBtnId) : null;
+        this.wrapper = document.getElementById(wrapperId);
+        this.kind = kind; // 'station' | 'train'
+        this.onSelect = onSelect || (() => {});
+        this.onSubmitRaw = onSubmitRaw || null;
+
+        this.selectedItem = null;
+        this.items = [];
+        this.activeIndex = -1;
+        this.debounceTimer = null;
+        this.abortController = null;
+
+        this._bindEvents();
+        this._syncClearBtn();
+      }
+
+      _bindEvents() {
+        this.input.addEventListener('input', () => {
+          this.selectedItem = null;
+          this._syncClearBtn();
+          const q = this.input.value.trim();
+          clearTimeout(this.debounceTimer);
+          if (q.length < 2) {
+            if (q.length === 0) {
+              this._showRecents();
+            } else {
+              this.hide();
+            }
+            return;
+          }
+          this.debounceTimer = setTimeout(() => this.search(q), 250);
+        });
+
+        this.input.addEventListener('focus', () => {
+          const q = this.input.value.trim();
+          if (q.length === 0) {
+            this._showRecents();
+          } else if (q.length >= 2 && !this.selectedItem) {
+            this.search(q);
+          }
+        });
+
+        this.input.addEventListener('keydown', (e) => {
+          const isOpen = !this.dropdown.classList.contains('hidden');
+          if (e.key === 'ArrowDown' && isOpen) {
+            e.preventDefault();
+            if (this.items.length > 0) {
+              this.activeIndex = (this.activeIndex + 1) % this.items.length;
+              this._highlightActive();
+            }
+          } else if (e.key === 'ArrowUp' && isOpen) {
+            e.preventDefault();
+            if (this.items.length > 0) {
+              this.activeIndex = (this.activeIndex - 1 + this.items.length) % this.items.length;
+              this._highlightActive();
+            }
+          } else if (e.key === 'Enter') {
+            if (isOpen && this.activeIndex >= 0 && this.items[this.activeIndex]) {
+              e.preventDefault();
+              this.selectItem(this.items[this.activeIndex]);
+            } else if (this.onSubmitRaw) {
+              e.preventDefault();
+              this.hide();
+              this.onSubmitRaw();
+            }
+          } else if (e.key === 'Escape') {
+            this.hide();
+          }
+        });
+
+        document.addEventListener('click', (e) => {
+          if (this.wrapper && !this.wrapper.contains(e.target)) {
+            this.hide();
+          }
+        });
+      }
+
+      _syncClearBtn() {
+        if (!this.clearBtn) return;
+        this.clearBtn.classList.toggle('hidden', this.input.value.trim().length === 0);
+      }
+
+      _showRecents() {
+        const recents = getRecent(this.kind === 'station' ? RECENT_STATIONS_KEY : RECENT_TRAINS_KEY);
+        if (!recents.length) {
+          this.hide();
+          return;
+        }
+        this.items = recents;
+        this.activeIndex = -1;
+        this._renderList(recents, 'Recent Searches');
+      }
+
+      async search(query) {
+        if (this.abortController) {
+          this.abortController.abort();
+        }
+        this.abortController = new AbortController();
+
+        this.dropdown.innerHTML = `<div class="px-3.5 py-2.5 text-xs text-slate-400 flex items-center gap-2"><span class="animate-spin">◌</span><span>Searching ${this.kind === 'station' ? 'stations' : 'trains'}...</span></div>`;
+        this.dropdown.classList.remove('hidden');
+
+        const url = this.kind === 'station'
+          ? `/api/stations/search?q=${encodeURIComponent(query)}&limit=10`
+          : `/api/trains/search?q=${encodeURIComponent(query)}&limit=10`;
+
+        try {
+          const res = await fetch(url, { signal: this.abortController.signal });
+          const data = await res.json();
+          if (!res.ok) {
+            this.dropdown.innerHTML = `<div class="px-3.5 py-2.5 text-xs text-rose-400">${escapeHtml(data.error || 'Search failed')}</div>`;
+            return;
+          }
+          this.items = Array.isArray(data) ? data : [];
+          this.activeIndex = this.items.length > 0 ? 0 : -1;
+          this._renderList(this.items, null);
+        } catch (err) {
+          if (err.name !== 'AbortError') {
+            this.dropdown.innerHTML = `<div class="px-3.5 py-2.5 text-xs text-rose-400">Network error while searching</div>`;
+          }
+        }
+      }
+
+      _renderList(items, headerLabel) {
+        this.dropdown.innerHTML = '';
+        if (headerLabel) {
+          const hdr = document.createElement('div');
+          hdr.className = 'px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-950/70';
+          hdr.textContent = headerLabel;
+          this.dropdown.appendChild(hdr);
+        }
+
+        if (!items.length) {
+          const empty = document.createElement('div');
+          empty.className = 'px-3.5 py-2.5 text-xs text-slate-400';
+          empty.textContent = `No matching ${this.kind}s found.`;
+          this.dropdown.appendChild(empty);
+          this.dropdown.classList.remove('hidden');
+          return;
+        }
+
+        items.forEach((item, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.acIndex = String(idx);
+          btn.className = 'w-full text-left px-3.5 py-2.5 hover:bg-slate-800/90 transition flex items-center justify-between gap-2 text-xs';
+
+          if (this.kind === 'station') {
+            btn.innerHTML = `
+              <div class="truncate">
+                <span class="font-semibold text-white">${escapeHtml(item.station_name)}</span>
+              </div>
+              <span class="shrink-0 px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 font-mono font-bold">${escapeHtml(item.station_code)}</span>
+            `;
+          } else {
+            const routeText = (item.source_code && item.destination_code)
+              ? `${escapeHtml(item.source_code)} → ${escapeHtml(item.destination_code)}`
+              : '';
+            btn.innerHTML = `
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 font-mono font-bold">${escapeHtml(item.train_number)}</span>
+                  <span class="font-semibold text-white truncate">${escapeHtml(item.train_name)}</span>
+                </div>
+                ${routeText ? `<div class="text-[10px] text-slate-400 mt-0.5 font-mono">${routeText}</div>` : ''}
+              </div>
+            `;
+          }
+
+          btn.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            this.selectItem(item);
+          });
+          this.dropdown.appendChild(btn);
+        });
+
+        this.dropdown.classList.remove('hidden');
+        this._highlightActive();
+      }
+
+      _highlightActive() {
+        const rows = this.dropdown.querySelectorAll('[data-ac-index]');
+        rows.forEach((row) => {
+          row.classList.toggle('bg-slate-800', Number(row.dataset.acIndex) === this.activeIndex);
+        });
+      }
+
+      selectItem(item) {
+        this.selectedItem = item;
+        if (this.kind === 'station') {
+          this.input.value = `${item.station_name} (${item.station_code})`;
+          saveRecentStation(item);
+        } else {
+          this.input.value = `${item.train_number} - ${item.train_name}`;
+          saveRecentTrain(item);
+        }
+        this._syncClearBtn();
+        this.hide();
+        this.onSelect(item);
+      }
+
+      setStationValue(code, name) {
+        if (!code && !name) {
+          this.clear();
+          return;
+        }
+        this.selectedItem = { station_code: code, station_name: name || code };
+        this.input.value = name && name !== code ? `${name} (${code})` : code;
+        this._syncClearBtn();
+      }
+
+      getQueryValue() {
+        if (this.kind === 'station') {
+          if (this.selectedItem && this.selectedItem.station_code) {
+            return this.selectedItem.station_code;
+          }
+          const raw = this.input.value.trim();
+          const parenMatch = raw.match(/\(([A-Za-z]{2,5})\)$/);
+          return parenMatch ? parenMatch[1].toUpperCase() : raw;
+        }
+        if (this.selectedItem && this.selectedItem.train_number) {
+          return this.selectedItem.train_number;
+        }
+        const raw = this.input.value.trim();
+        const leadDigits = raw.match(/^(\d{4,5})\b/);
+        return leadDigits ? leadDigits[1] : raw;
+      }
+
+      clear() {
+        this.selectedItem = null;
+        this.input.value = '';
+        this._syncClearBtn();
+        this.hide();
+      }
+
+      hide() {
+        this.dropdown.classList.add('hidden');
+      }
+    }
+
+    const acControllers = {
+      from: new SearchAutocomplete({
+        inputId: 'dash-from-input',
+        dropdownId: 'dash-from-dropdown',
+        clearBtnId: 'dash-from-clear',
+        wrapperId: 'wrap-from-station',
+        kind: 'station',
+      }),
+      to: new SearchAutocomplete({
+        inputId: 'dash-to-input',
+        dropdownId: 'dash-to-dropdown',
+        clearBtnId: 'dash-to-clear',
+        wrapperId: 'wrap-to-station',
+        kind: 'station',
+        onSubmitRaw: () => searchBetweenStationsDashboard(),
+      }),
+      train: new SearchAutocomplete({
+        inputId: 'dash-train-input',
+        dropdownId: 'dash-train-dropdown',
+        clearBtnId: 'dash-train-clear',
+        wrapperId: 'wrap-spot-train',
+        kind: 'train',
+        onSubmitRaw: () => spotTrainDashboard(),
+      }),
+      targetStation: new SearchAutocomplete({
+        inputId: 'dash-station-input',
+        dropdownId: 'dash-station-dropdown',
+        clearBtnId: 'dash-station-clear',
+        wrapperId: 'wrap-target-station',
+        kind: 'station',
+        onSubmitRaw: () => spotTrainDashboard(),
+      }),
+      directStation: new SearchAutocomplete({
+        inputId: 'station-input',
+        dropdownId: 'direct-station-dropdown',
+        clearBtnId: 'direct-station-clear',
+        wrapperId: 'wrap-direct-station',
+        kind: 'station',
+        onSubmitRaw: () => fetchTrainData(),
+      }),
+    };
+
+    function swapFromToStations() {
+      const prevFromItem = acControllers.from.selectedItem;
+      const prevFromVal = acControllers.from.input.value;
+      const prevToItem = acControllers.to.selectedItem;
+      const prevToVal = acControllers.to.input.value;
+
+      acControllers.from.selectedItem = prevToItem;
+      acControllers.from.input.value = prevToVal;
+      acControllers.from._syncClearBtn();
+
+      acControllers.to.selectedItem = prevFromItem;
+      acControllers.to.input.value = prevFromVal;
+      acControllers.to._syncClearBtn();
+    }
+
+    // -------------------------------------------------------------------------
+    // Health Check
+    // -------------------------------------------------------------------------
     async function checkHealth() {
       try {
         const res = await fetch('/health');
@@ -458,35 +1272,581 @@
       }
     }
 
-    function setMode(mode) {
-      ['ai', 'live', 'sim'].forEach((m) => {
-        const tab = document.getElementById(`tab-${m}`);
-        const panel = document.getElementById(`panel-${m}`);
-        if (m === mode) {
-          tab.className = 'flex-1 py-2 px-2 rounded-lg font-semibold transition bg-gradient-to-r from-sky-600 to-indigo-600 text-white shadow';
-          panel.classList.remove('hidden');
-        } else {
-          tab.className = 'flex-1 py-2 px-2 rounded-lg font-medium transition text-slate-400 hover:text-white';
-          panel.classList.add('hidden');
+    // -------------------------------------------------------------------------
+    // Page 1 Search Actions -> Transition to Fresh Page 2 or Page 3
+    // -------------------------------------------------------------------------
+    async function searchBetweenStationsDashboard() {
+      const fromVal = acControllers.from.getQueryValue();
+      const toVal = acControllers.to.getQueryValue();
+      if (!fromVal || !toVal) {
+        alert('Please select or enter both From and To stations.');
+        return;
+      }
+
+      const btn = document.getElementById('dash-between-btn');
+      const spinner = document.getElementById('dash-between-spinner');
+      const label = document.getElementById('dash-between-label');
+      btn.disabled = true;
+      spinner.classList.remove('hidden');
+      label.textContent = 'Finding Complete Train List...';
+
+      try {
+        const res = await fetch(`/api/trains/between/${encodeURIComponent(fromVal)}/${encodeURIComponent(toVal)}?live=true`);
+        const data = await res.json();
+        if (!res.ok) {
+          alert(`Search Error (${data.code || res.status}): ${data.error || 'Could not find trains'}`);
+          return;
         }
+
+        acControllers.from.setStationValue(data.from_station_code, data.from_station_name);
+        acControllers.to.setStationValue(data.to_station_code, data.to_station_name);
+
+        currentBetweenResponse = data;
+        document.getElementById('results-title').textContent = `${data.from_station_name} (${data.from_station_code}) → ${data.to_station_name} (${data.to_station_code})`;
+        document.getElementById('results-count-badge').textContent = `${data.count} Train${data.count === 1 ? '' : 's'}`;
+        document.getElementById('results-summary-text').textContent = data.voice_summary;
+        document.getElementById('between-filter-input').value = '';
+        document.getElementById('between-sort-select').value = 'default';
+        renderFilteredBetweenTrains();
+
+        showPage('results');
+      } catch (err) {
+        alert(`Network error: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        spinner.classList.add('hidden');
+        label.textContent = 'Find Complete Train List →';
+      }
+    }
+
+    function renderFilteredBetweenTrains() {
+      const container = document.getElementById('between-list');
+      container.innerHTML = '';
+      if (!currentBetweenResponse) return;
+
+      const filter = (document.getElementById('between-filter-input').value || '').trim().toLowerCase();
+      const sortBy = document.getElementById('between-sort-select').value || 'default';
+
+      let trains = (currentBetweenResponse.trains || []).filter((t) => {
+        if (!filter) return true;
+        return (
+          String(t.train_number).toLowerCase().includes(filter) ||
+          String(t.train_name).toLowerCase().includes(filter) ||
+          String(t.train_type || '').toLowerCase().includes(filter)
+        );
+      });
+
+      if (sortBy === 'departure') {
+        trains = [...trains].sort((a, b) => String(a.departure_time || '99:99').localeCompare(String(b.departure_time || '99:99')));
+      } else if (sortBy === 'duration') {
+        trains = [...trains].sort((a, b) => (a.duration_minutes ?? 99999) - (b.duration_minutes ?? 99999));
+      } else if (sortBy === 'number') {
+        trains = [...trains].sort((a, b) => String(a.train_number).localeCompare(String(b.train_number)));
+      }
+
+      if (!trains.length) {
+        container.innerHTML = '<div class="col-span-full text-sm text-slate-400 py-8 text-center">No matching trains found.</div>';
+        return;
+      }
+
+      const toCode = currentBetweenResponse.to_station_code;
+      const toName = currentBetweenResponse.to_station_name;
+
+      trains.forEach((t) => {
+        const dur = t.duration_minutes ? `${Math.floor(t.duration_minutes / 60)}h ${t.duration_minutes % 60}m` : '-';
+        const card = document.createElement('div');
+        card.className = 'p-4 rounded-xl bg-slate-950/85 hover:bg-slate-800/70 border border-slate-800 hover:border-sky-500/50 transition cursor-pointer space-y-2.5 shadow';
+        card.onclick = () => selectTrainFromResults(t.train_number, t.train_name, toCode, toName, true);
+
+        const runDaysHtml = (t.run_days || []).slice(0, 7).map((d) =>
+          `<span class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] text-slate-300">${escapeHtml(d)}</span>`
+        ).join('');
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="px-2 py-0.5 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30 font-mono text-xs font-bold">${escapeHtml(t.train_number)}</span>
+              <span class="font-bold text-sm text-white truncate">${escapeHtml(t.train_name)}</span>
+              ${t.train_type ? `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-400">${escapeHtml(t.train_type)}</span>` : ''}
+            </div>
+            <span class="shrink-0 px-2.5 py-1 rounded-lg bg-sky-600/25 text-sky-300 border border-sky-500/30 text-xs font-semibold">Live Route →</span>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+            <div class="flex items-center gap-2">
+              <span class="text-emerald-400 font-bold text-sm">${escapeHtml(t.departure_time || '--:--')}</span>
+              <span class="text-slate-600">━━</span>
+              <span class="text-slate-400 text-[11px]">${escapeHtml(dur)}${t.halts_between != null ? ` • ${t.halts_between} halts` : ''}</span>
+              <span class="text-slate-600">━━</span>
+              <span class="text-amber-400 font-bold text-sm">${escapeHtml(t.arrival_time || '--:--')}</span>
+            </div>
+            ${t.live_status_type ? `<span class="text-[11px] text-indigo-300">${escapeHtml(t.live_status_type)}</span>` : ''}
+          </div>
+          ${runDaysHtml ? `<div class="flex flex-wrap gap-1">${runDaysHtml}</div>` : ''}
+        `;
+        container.appendChild(card);
       });
     }
 
+    async function selectTrainFromResults(trainNumber, trainName, targetCode, targetName, fromResultsPage = false) {
+      acControllers.train.selectedItem = { train_number: trainNumber, train_name: trainName };
+      acControllers.train.input.value = `${trainNumber} - ${trainName}`;
+      acControllers.train._syncClearBtn();
+      saveRecentTrain({ train_number: trainNumber, train_name: trainName });
+
+      if (targetCode) {
+        acControllers.targetStation.setStationValue(targetCode, targetName || targetCode);
+      }
+      await openTrainDetailPage(trainNumber, targetCode, { fromResults: fromResultsPage });
+    }
+
+    async function spotTrainDashboard() {
+      const rawTrain = acControllers.train.getQueryValue();
+      const stationVal = acControllers.targetStation.getQueryValue();
+      if (!rawTrain) {
+        alert('Please enter or select a train name or number.');
+        return;
+      }
+
+      const btn = document.getElementById('dash-spot-btn');
+      const spinner = document.getElementById('dash-spot-spinner');
+      const label = document.getElementById('dash-spot-label');
+      btn.disabled = true;
+      spinner.classList.remove('hidden');
+      label.textContent = 'Loading Live Route...';
+
+      try {
+        let trainNumber = rawTrain;
+        if (!/^\d{4,5}$/.test(rawTrain)) {
+          const searchRes = await fetch(`/api/trains/search?q=${encodeURIComponent(rawTrain)}&limit=5`);
+          const matches = await searchRes.json();
+          if (!searchRes.ok || !Array.isArray(matches) || matches.length === 0) {
+            alert(`No train found matching "${rawTrain}". Try selecting a train from the dropdown.`);
+            return;
+          }
+          acControllers.train.selectItem(matches[0]);
+          trainNumber = matches[0].train_number;
+        }
+        await openTrainDetailPage(trainNumber, stationVal, { fromResults: false });
+      } catch (err) {
+        alert(`Network error: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        spinner.classList.add('hidden');
+        label.textContent = 'View Live Status & Route →';
+      }
+    }
+
+    async function fetchTrainData() {
+      const trainNumber = document.getElementById('train-input').value.trim();
+      const station = acControllers.directStation.getQueryValue();
+      await openTrainDetailPage(trainNumber, station, { fromResults: false });
+    }
+
+    async function openTrainDetailPage(trainNumber, stationCode, { fromResults = false } = {}) {
+      const query = stationCode ? `?station=${encodeURIComponent(stationCode)}` : '';
+      const res = await fetch(`/api/trains/${encodeURIComponent(trainNumber)}/live${query}`);
+      const data = await res.json();
+      if (!res.ok) {
+        alert(`Error (${data.code || res.status}): ${data.error || 'Failed to fetch train'}`);
+        return;
+      }
+
+      currentTrackContext = {
+        mode: 'live',
+        trainNumber: data.train_number,
+        scenario: null,
+        stationCode: stationCode || (data.target_station ? data.target_station.station_code : null),
+        fromResults,
+      };
+
+      document.getElementById('train-back-results-btn').classList.toggle('hidden', !(fromResults && currentBetweenResponse));
+      renderTrainDetailFor('td', data);
+      showPage('train');
+    }
+
+    async function loadScenario(name, stationOverride = null) {
+      const station = stationOverride !== null ? stationOverride : acControllers.directStation.getQueryValue();
+      const query = station ? `?station=${encodeURIComponent(station)}` : '';
+      const res = await fetch(`/api/trains/simulate/${name}${query}`);
+      const data = await res.json();
+      if (!res.ok) {
+        alert(`Simulation Error: ${data.error || res.status}`);
+        return;
+      }
+
+      currentTrackContext = {
+        mode: 'simulate',
+        trainNumber: data.train_number,
+        scenario: name,
+        stationCode: station || (data.target_station ? data.target_station.station_code : null),
+        fromResults: false,
+      };
+
+      document.getElementById('train-back-results-btn').classList.add('hidden');
+      renderTrainDetailFor('td', data);
+      showPage('train');
+    }
+
+    async function refreshCurrentTrain() {
+      if (!currentTrackContext) return;
+      const btn = document.getElementById('train-refresh-btn');
+      btn.textContent = '↻ ...';
+      try {
+        if (currentTrackContext.mode === 'simulate' && currentTrackContext.scenario) {
+          await loadScenario(currentTrackContext.scenario, currentTrackContext.stationCode || '');
+        } else if (currentTrackContext.trainNumber) {
+          await openTrainDetailPage(
+            currentTrackContext.trainNumber,
+            currentTrackContext.stationCode,
+            { fromResults: currentTrackContext.fromResults }
+          );
+        }
+      } finally {
+        btn.textContent = '↻ Refresh Live';
+      }
+    }
+
+    function toggleAutoRefresh() {
+      if (autoRefreshTimer) {
+        clearInterval(autoRefreshTimer);
+        autoRefreshTimer = null;
+      }
+      const enabled = document.getElementById('auto-refresh-toggle').checked;
+      if (enabled && currentTrackContext && currentPage === 'train') {
+        autoRefreshTimer = setInterval(() => {
+          refreshCurrentTrain();
+        }, 30000);
+      }
+    }
+
+    async function selectStationOnRoute(prefix, stationCode, stationName) {
+      if (prefix === 'vc') {
+        // Inside AI Voice Chatbot page: ask follow-up for that station!
+        const trainNo = currentVoiceTrainData ? currentVoiceTrainData.train_number : '';
+        const prompt = trainNo ? `${trainNo} ${stationName} (${stationCode}) kab pahunchegi?` : `${stationName} (${stationCode}) kab pahunchegi?`;
+        setAiPrompt(prompt);
+        await askAiAssistant();
+        return;
+      }
+
+      if (!currentTrackContext) return;
+      acControllers.targetStation.setStationValue(stationCode, stationName);
+      if (currentTrackContext.mode === 'simulate' && currentTrackContext.scenario) {
+        await loadScenario(currentTrackContext.scenario, stationCode);
+      } else if (currentTrackContext.trainNumber) {
+        await openTrainDetailPage(currentTrackContext.trainNumber, stationCode, { fromResults: currentTrackContext.fromResults });
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Shared Train Detail + Where-Is-My-Train Route Renderer ('td' or 'vc')
+    // -------------------------------------------------------------------------
+    function setRouteViewMode(prefix, mode) {
+      const tlWrap = document.getElementById(`${prefix}-timeline-wrapper`);
+      const tbWrap = document.getElementById(`${prefix}-table-wrapper`);
+      const tlBtn = document.getElementById(`${prefix}-view-timeline-btn`);
+      const tbBtn = document.getElementById(`${prefix}-view-table-btn`);
+
+      if (mode === 'timeline') {
+        tlWrap.classList.remove('hidden');
+        tbWrap.classList.add('hidden');
+        tlBtn.className = 'px-3 py-1 rounded-lg font-semibold bg-sky-600 text-white';
+        tbBtn.className = 'px-3 py-1 rounded-lg font-medium text-slate-400 hover:text-white';
+      } else {
+        tlWrap.classList.add('hidden');
+        tbWrap.classList.remove('hidden');
+        tlBtn.className = 'px-3 py-1 rounded-lg font-medium text-slate-400 hover:text-white';
+        tbBtn.className = 'px-3 py-1 rounded-lg font-semibold bg-sky-600 text-white';
+      }
+    }
+
+    function renderTrainDetailFor(prefix, data) {
+      if (prefix === 'td') {
+        currentTrainPageData = data;
+        currentSpokenText = data.voice_summary;
+        document.getElementById('td-voice-summary').textContent = data.voice_summary;
+        document.getElementById('td-source-tag').textContent = data.data_source;
+        document.getElementById('td-json-viewer').textContent = JSON.stringify(data, null, 2);
+
+        const freshBadge = document.getElementById('td-freshness-badge');
+        freshBadge.textContent = `${data.data_freshness} DATA`;
+        freshBadge.className = data.data_freshness === 'LIVE'
+          ? 'px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+          : data.data_freshness === 'ESTIMATED'
+            ? 'px-3 py-1 rounded-full text-xs font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/30'
+            : 'px-3 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/30';
+
+        const updatedEl = document.getElementById('td-updated-desc');
+        if (data.last_updated_timestamp) {
+          updatedEl.textContent = `Updated: ${data.last_updated_timestamp}`;
+          updatedEl.classList.remove('hidden');
+        } else {
+          updatedEl.classList.add('hidden');
+        }
+      } else {
+        currentVoiceTrainData = data;
+        document.getElementById('vc-telemetry-card').classList.remove('hidden');
+      }
+
+      // Target Station Card
+      const targetCard = document.getElementById(`${prefix}-target-card`);
+      if (data.target_station) {
+        targetCard.classList.remove('hidden');
+        document.getElementById(`${prefix}-target-title`).textContent = `${data.target_station.station_name} (${data.target_station.station_code})`;
+        document.getElementById(`${prefix}-target-badge`).textContent = data.target_station.status;
+        document.getElementById(`${prefix}-target-eta`).textContent = data.target_station.expected_arrival || 'N/A';
+        document.getElementById(`${prefix}-target-sched`).textContent = data.target_station.scheduled_arrival || 'N/A';
+        document.getElementById(`${prefix}-target-platform`).textContent = data.target_station.platform ? `PF ${data.target_station.platform}` : 'TBA';
+        document.getElementById(`${prefix}-target-stops`).textContent = `${data.target_station.stations_remaining_count}`;
+      } else {
+        targetCard.classList.add('hidden');
+      }
+
+      // Train Header & Status
+      document.getElementById(`${prefix}-train-number`).textContent = data.train_number;
+      document.getElementById(`${prefix}-train-name`).textContent = data.train_name;
+      const pill = document.getElementById(`${prefix}-status-pill`);
+      pill.textContent = data.running_status;
+      pill.className = data.is_delayed
+        ? 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-300 border border-amber-500/30'
+        : 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30';
+
+      document.getElementById(`${prefix}-location-desc`).textContent = data.current_location?.readable_location
+        ? `📍 ${data.current_location.readable_location}`
+        : `📍 ${data.running_status}`;
+
+      // Journey Progress Bar
+      const jpBox = document.getElementById(`${prefix}-jp-box`);
+      const jo = data.journey_overview;
+      if (jo && jo.origin_station_name && jo.destination_station_name) {
+        jpBox.classList.remove('hidden');
+        document.getElementById(`${prefix}-jp-origin`).textContent = `${jo.origin_station_name} (${jo.origin_station_code || ''})`;
+        document.getElementById(`${prefix}-jp-dest`).textContent = `${jo.destination_station_name} (${jo.destination_station_code || ''})`;
+        const pct = Math.min(100, Math.max(0, Number(jo.journey_progress_percent || 0)));
+        document.getElementById(`${prefix}-jp-bar`).style.width = `${pct}%`;
+        const parts = [`${Math.round(pct)}%`];
+        if (jo.completed_stations_count != null && jo.total_stations_count != null) {
+          parts.push(`${jo.completed_stations_count}/${jo.total_stations_count} stops`);
+        }
+        if (jo.total_distance_km != null) {
+          parts.push(`${Math.round(jo.total_distance_km)} km`);
+        }
+        document.getElementById(`${prefix}-jp-stats`).textContent = parts.join(' • ');
+      } else {
+        jpBox.classList.add('hidden');
+      }
+
+      document.getElementById(`${prefix}-last-station`).textContent = data.last_reported_station
+        ? `${data.last_reported_station.station_name} (${data.last_reported_station.station_code})`
+        : 'N/A';
+      document.getElementById(`${prefix}-next-station`).textContent = data.next_station
+        ? `${data.next_station.station_name} (${data.next_station.station_code})`
+        : 'Destination';
+
+      document.getElementById(`${prefix}-route-filter`).value = '';
+      renderRouteStationsFor(prefix);
+    }
+
+    function renderRouteStationsFor(prefix) {
+      const data = prefix === 'td' ? currentTrainPageData : currentVoiceTrainData;
+      if (!data) return;
+
+      const filterText = (document.getElementById(`${prefix}-route-filter`).value || '').trim().toLowerCase();
+      const allStations = data.all_stations || [];
+      const targetCode = data.target_station ? data.target_station.station_code : null;
+      const lastCode = data.last_reported_station ? data.last_reported_station.station_code : null;
+      const nextCode = data.next_station ? data.next_station.station_code : null;
+
+      let trainAfterIndex = -1;
+      if (lastCode) {
+        trainAfterIndex = allStations.findIndex((s) => s.station_code === lastCode);
+      }
+      if (trainAfterIndex === -1 && nextCode) {
+        const nextIdx = allStations.findIndex((s) => s.station_code === nextCode);
+        if (nextIdx > 0) trainAfterIndex = nextIdx - 1;
+      }
+      if (trainAfterIndex === -1) {
+        for (let i = 0; i < allStations.length; i++) {
+          if (allStations[i].has_departed) trainAfterIndex = i;
+        }
+      }
+
+      const timeline = document.getElementById(`${prefix}-timeline`);
+      timeline.innerHTML = '';
+
+      if (!allStations.length) {
+        timeline.innerHTML = '<div class="text-xs text-slate-400 py-4">No route station schedule available for this train.</div>';
+      } else {
+        const line = document.createElement('div');
+        line.className = 'absolute left-[11px] top-3 bottom-3 w-0.5 bg-slate-800';
+        timeline.appendChild(line);
+
+        let renderedCount = 0;
+
+        allStations.forEach((st, idx) => {
+          const matchesFilter = !filterText ||
+            String(st.station_name).toLowerCase().includes(filterText) ||
+            String(st.station_code).toLowerCase().includes(filterText);
+
+          if (matchesFilter) {
+            renderedCount++;
+            const isTarget = targetCode && st.station_code === targetCode;
+            const isNext = nextCode && st.station_code === nextCode;
+            const departed = Boolean(st.has_departed);
+
+            const row = document.createElement('div');
+            row.className = `relative flex items-start justify-between gap-3 p-3 rounded-xl border transition cursor-pointer ${
+              isTarget
+                ? 'bg-indigo-500/15 border-indigo-500/50 shadow-md shadow-indigo-500/10'
+                : isNext
+                  ? 'bg-sky-500/10 border-sky-500/30 hover:border-sky-400/60'
+                  : departed
+                    ? 'bg-slate-950/40 border-slate-800/50 opacity-60 hover:opacity-95 hover:border-slate-700'
+                    : 'bg-slate-950/70 border-slate-800 hover:border-slate-600'
+            }`;
+            row.onclick = () => selectStationOnRoute(prefix, st.station_code, st.station_name);
+
+            const dotClass = isTarget
+              ? 'bg-indigo-400 ring-4 ring-indigo-500/25'
+              : isNext
+                ? 'bg-sky-400 ring-4 ring-sky-500/25'
+                : departed
+                  ? 'bg-emerald-500/70'
+                  : 'bg-slate-600 border border-slate-400';
+
+            const schedTime = st.scheduled_arrival || st.scheduled_departure || '--:--';
+            const expTime = st.actual_or_estimated_arrival || st.actual_or_estimated_departure || schedTime;
+            const delayBadge = (st.delay_minutes && st.delay_minutes > 0)
+              ? `<span class="text-[10px] text-amber-400 font-mono">+${st.delay_minutes}m</span>`
+              : '';
+            const metaParts = [];
+            if (st.distance_from_origin_km != null) metaParts.push(`${Math.round(st.distance_from_origin_km)} km`);
+            if (st.day_count) metaParts.push(`Day ${st.day_count}`);
+            if (st.halt_duration_minutes) metaParts.push(`${st.halt_duration_minutes}m halt`);
+
+            row.innerHTML = `
+              <span class="absolute -left-[21px] top-4 w-3 h-3 rounded-full ${dotClass}"></span>
+              <div class="min-w-0 space-y-0.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-xs sm:text-sm font-bold text-white">${escapeHtml(st.station_name)}</span>
+                  <span class="text-[11px] font-mono text-slate-400">(${escapeHtml(st.station_code)})</span>
+                  ${isTarget ? '<span class="px-1.5 py-0.5 rounded bg-indigo-500/30 text-indigo-200 text-[10px] font-bold">YOUR STOP</span>' : ''}
+                  ${isNext && !isTarget ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-300 text-[10px] font-bold">NEXT</span>' : ''}
+                </div>
+                <div class="text-[11px] text-slate-400 font-mono">
+                  ${escapeHtml(metaParts.join(' • ') || 'Scheduled Halt')}
+                </div>
+              </div>
+              <div class="shrink-0 text-right space-y-0.5 font-mono">
+                <div class="flex items-center justify-end gap-1.5 text-xs">
+                  <span class="text-slate-500">${escapeHtml(schedTime)}</span>
+                  <span class="text-slate-600">→</span>
+                  <span class="${departed ? 'text-slate-300' : 'text-emerald-400 font-bold'}">${escapeHtml(expTime)}</span>
+                </div>
+                <div class="flex items-center justify-end gap-1.5">
+                  ${delayBadge}
+                  <span class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] text-sky-300">${st.platform ? `PF ${escapeHtml(st.platform)}` : 'PF -'}</span>
+                </div>
+              </div>
+            `;
+            timeline.appendChild(row);
+          }
+
+          if (!filterText && idx === trainAfterIndex && idx < allStations.length - 1) {
+            const speedText = data.current_location?.speed_kmh != null
+              ? ` • ${Math.round(data.current_location.speed_kmh)} km/h`
+              : '';
+            const marker = document.createElement('div');
+            marker.className = 'relative my-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-sky-600/20 to-emerald-600/20 border border-sky-400/50 flex items-center justify-between gap-2 text-xs shadow';
+            marker.innerHTML = `
+              <span class="absolute -left-[23px] top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-sky-400 ring-4 ring-sky-400/30 animate-pulse flex items-center justify-center text-[9px] text-slate-950 font-black">▶</span>
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-sm">🚆</span>
+                <span class="font-semibold text-sky-200 truncate">${escapeHtml(data.current_location?.readable_location || data.running_status)}</span>
+              </div>
+              <span class="shrink-0 font-mono text-[11px] font-bold text-emerald-300">${escapeHtml(data.delay_minutes > 0 ? `${data.delay_minutes}m late` : 'On Time')}${escapeHtml(speedText)}</span>
+            `;
+            timeline.appendChild(marker);
+          }
+        });
+
+        if (renderedCount === 0) {
+          timeline.innerHTML = '<div class="text-xs text-slate-400 py-4">No stations match your search filter.</div>';
+        }
+      }
+
+      const tbody = document.getElementById(`${prefix}-table-body`);
+      tbody.innerHTML = '';
+      allStations.forEach((st) => {
+        const matchesFilter = !filterText ||
+          String(st.station_name).toLowerCase().includes(filterText) ||
+          String(st.station_code).toLowerCase().includes(filterText);
+        if (!matchesFilter) return;
+
+        const isTarget = targetCode && st.station_code === targetCode;
+        const tr = document.createElement('tr');
+        tr.className = `cursor-pointer hover:bg-slate-800/60 transition ${isTarget ? 'bg-sky-500/15 font-semibold' : (st.has_departed ? 'opacity-50' : '')}`;
+        tr.onclick = () => selectStationOnRoute(prefix, st.station_code, st.station_name);
+        tr.innerHTML = `
+          <td class="py-2 px-3 text-white">${escapeHtml(st.station_name)} <span class="text-slate-500">(${escapeHtml(st.station_code)})</span></td>
+          <td class="py-2 px-3 text-slate-400">${escapeHtml(st.scheduled_arrival || st.scheduled_departure || '--:--')}</td>
+          <td class="py-2 px-3 text-emerald-400">${escapeHtml(st.actual_or_estimated_arrival || st.scheduled_arrival || '--:--')}</td>
+          <td class="py-2 px-3 text-sky-400">${escapeHtml(st.platform || '-')}</td>
+          <td class="py-2 px-3">${st.has_departed ? 'Departed' : (isTarget ? 'YOUR STOP' : 'Upcoming')}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // Home <-> AI Voice Chatbot Shortcuts
+    // -------------------------------------------------------------------------
+    function launchVoiceWithPrompt(promptText) {
+      navigateTo('voice-chat');
+      setAiPrompt(promptText);
+      askAiAssistant();
+    }
+
+    function openVoiceAndStartMic() {
+      navigateTo('voice-chat');
+      setTimeout(() => {
+        if (!isRecording) toggleMicRecording();
+      }, 200);
+    }
+
+    function askVoiceAboutBetweenRoute() {
+      if (!currentBetweenResponse) return;
+      const prompt = `${currentBetweenResponse.from_station_name} se ${currentBetweenResponse.to_station_name} kaunsi train hai?`;
+      launchVoiceWithPrompt(prompt);
+    }
+
+    function askVoiceAboutCurrentTrain() {
+      if (!currentTrainPageData) return;
+      const stPart = currentTrainPageData.target_station
+        ? ` ${currentTrainPageData.target_station.station_name} kab pahunchegi?`
+        : ' kahan hai?';
+      launchVoiceWithPrompt(`${currentTrainPageData.train_number}${stPart}`);
+    }
+
+    // -------------------------------------------------------------------------
+    // Page 4: AI Voice Chatbot Logic (Mic -> STT -> Gemini -> RailRadar -> TTS)
+    // -------------------------------------------------------------------------
     function setAiPrompt(text) {
       document.getElementById('ai-text-input').value = text;
     }
 
     function appendChatMessage(role, text) {
       const box = document.getElementById('chat-history-box');
-      box.classList.remove('hidden');
+      if (!chatHasMessages) {
+        box.innerHTML = '';
+        chatHasMessages = true;
+      }
       const row = document.createElement('div');
-      row.className = role === 'user'
-        ? 'text-right'
-        : 'text-left';
+      row.className = role === 'user' ? 'text-right' : 'text-left';
       const bubble = document.createElement('span');
       bubble.className = role === 'user'
-        ? 'inline-block bg-sky-600/20 text-sky-200 border border-sky-500/30 rounded-lg px-2.5 py-1.5 max-w-[90%] text-left'
-        : 'inline-block bg-slate-900 text-slate-200 border border-slate-700 rounded-lg px-2.5 py-1.5 max-w-[90%] text-left';
+        ? 'inline-block bg-sky-600/20 text-sky-200 border border-sky-500/30 rounded-lg px-3 py-2 max-w-[90%] text-left'
+        : 'inline-block bg-slate-900 text-slate-200 border border-slate-700 rounded-lg px-3 py-2 max-w-[90%] text-left';
       bubble.textContent = (role === 'user' ? 'You: ' : 'RailSaathi: ') + text;
       row.appendChild(bubble);
       box.appendChild(row);
@@ -500,11 +1860,13 @@
         } catch (e) {}
       }
       activeSessionId = null;
+      chatHasMessages = false;
       document.getElementById('session-id-label').textContent = 'new';
-      const box = document.getElementById('chat-history-box');
-      box.innerHTML = '';
-      box.classList.add('hidden');
-      document.getElementById('nlu-bar').classList.add('hidden');
+      document.getElementById('chat-history-box').innerHTML = '<div class="text-slate-500 text-center py-12">Speak a voice command or ask a question below to start.</div>';
+      document.getElementById('vc-nlu-bar').classList.add('hidden');
+      document.getElementById('vc-between-card').classList.add('hidden');
+      document.getElementById('vc-target-card').classList.add('hidden');
+      document.getElementById('vc-telemetry-card').classList.add('hidden');
     }
 
     function stopMicUiAndRecorder() {
@@ -515,9 +1877,9 @@
 
       isRecording = false;
       micIcon.textContent = '🎤';
-      micLabel.textContent = 'Speak';
+      micLabel.textContent = 'Tap to Speak Voice Command';
       micStatus.classList.add('hidden');
-      micBtn.className = 'px-4 py-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 font-semibold text-sm flex items-center justify-center space-x-1.5 transition';
+      micBtn.className = 'w-full py-4 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 text-rose-200 border border-rose-500/40 font-bold text-base flex items-center justify-center space-x-2.5 transition';
 
       if (micSilenceTimer) {
         clearInterval(micSilenceTimer);
@@ -565,12 +1927,11 @@
           mediaRecorder.start();
           isRecording = true;
           micIcon.textContent = '⏹️';
-          micLabel.textContent = 'Stop';
+          micLabel.textContent = 'Stop Recording';
           micStatus.textContent = 'Listening...';
           micStatus.classList.remove('hidden');
-          micBtn.className = 'px-4 py-3 rounded-xl bg-rose-600 text-white font-semibold text-sm flex items-center justify-center space-x-1.5 shadow-lg shadow-rose-600/30 transition';
+          micBtn.className = 'w-full py-4 rounded-xl bg-rose-600 text-white font-bold text-base flex items-center justify-center space-x-2.5 shadow-lg shadow-rose-600/30 transition';
 
-          // Optional Web Audio AnalyserNode auto-stop on silence (~1.1s after user stops speaking)
           const autoStopEnabled = document.getElementById('mic-autostop')?.checked;
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
           if (autoStopEnabled && AudioCtx) {
@@ -644,7 +2005,7 @@
       try {
         const res = await fetch('/api/assistant/voice', { method: 'POST', body: form });
         const data = await res.json();
-        document.getElementById('json-viewer').textContent = JSON.stringify(data, null, 2);
+        document.getElementById('vc-json-viewer').textContent = JSON.stringify(data, null, 2);
         if (!res.ok) {
           alert(`Voice Error (${data.code || res.status}): ${data.error || 'Voice request failed'}\n${data.details || ''}`);
           return;
@@ -657,7 +2018,7 @@
         btn.disabled = false;
         micBtn.disabled = false;
         spinner.classList.add('hidden');
-        label.textContent = 'Ask RailSaathi';
+        label.textContent = 'Send Command to RailSaathi';
       }
     }
 
@@ -669,53 +2030,73 @@
       appendChatMessage('user', spokenInputText);
       appendChatMessage('assistant', data.reply_text);
 
-      const nluBar = document.getElementById('nlu-bar');
+      const nluBar = document.getElementById('vc-nlu-bar');
       nluBar.classList.remove('hidden');
-      document.getElementById('nlu-intent').textContent = data.parsed_intent.intent;
-      document.getElementById('nlu-train').textContent = data.parsed_intent.train_number || data.parsed_intent.train_name_query || 'None';
-      document.getElementById('nlu-station').textContent = data.parsed_intent.target_station || 'None';
-      document.getElementById('nlu-lang').textContent = `${data.parsed_intent.detected_language} → ${data.language_code}`;
+      document.getElementById('vc-nlu-intent').textContent = data.parsed_intent.intent;
+      document.getElementById('vc-nlu-train').textContent = data.parsed_intent.train_number || data.parsed_intent.train_name_query || 'None';
+      document.getElementById('vc-nlu-station').textContent = data.parsed_intent.target_station || 'None';
+      document.getElementById('vc-nlu-lang').textContent = `${data.parsed_intent.detected_language} → ${data.language_code}`;
 
       currentSpokenText = data.reply_text;
-      document.getElementById('voice-summary-text').textContent = data.reply_text;
+      document.getElementById('vc-reply-text').textContent = data.reply_text;
 
-      // Render Trains Between Card if present
-      const betweenCard = document.getElementById('between-card');
+      // Trains Between Card inside Voice Chatbot Page
+      const vcBetween = document.getElementById('vc-between-card');
       if (data.trains_between_data) {
-        betweenCard.classList.remove('hidden');
         const b = data.trains_between_data;
-        document.getElementById('between-title').textContent = `${b.from_station_name} (${b.from_station_code}) → ${b.to_station_name} (${b.to_station_code})`;
-        document.getElementById('between-count-badge').textContent = `${b.count} Train${b.count === 1 ? '' : 's'}`;
-        const tbody = document.getElementById('between-table-body');
-        tbody.innerHTML = '';
-        (b.trains || []).slice(0, 10).forEach((t) => {
-          const tr = document.createElement('tr');
+        vcBetween.classList.remove('hidden');
+        document.getElementById('vc-between-title').textContent = `${b.from_station_name} (${b.from_station_code}) → ${b.to_station_name} (${b.to_station_code})`;
+        document.getElementById('vc-between-count').textContent = `${b.count} Train${b.count === 1 ? '' : 's'}`;
+        const listEl = document.getElementById('vc-between-list');
+        listEl.innerHTML = '';
+        (b.trains || []).forEach((t) => {
           const dur = t.duration_minutes ? `${Math.floor(t.duration_minutes / 60)}h ${t.duration_minutes % 60}m` : '-';
-          tr.innerHTML = `
-            <td class="py-2 px-3 text-white"><span class="text-sky-400 font-bold">${t.train_number}</span> ${t.train_name}</td>
-            <td class="py-2 px-3 text-emerald-400">${t.departure_time || '-'}</td>
-            <td class="py-2 px-3 text-amber-400">${t.arrival_time || '-'}</td>
-            <td class="py-2 px-3 text-slate-400">${dur}</td>
-            <td class="py-2 px-3"><button onclick="setAiPrompt('${t.train_number} ${b.to_station_code} kab pahunchegi?'); askAiAssistant();" class="px-2 py-0.5 rounded bg-sky-600/30 hover:bg-sky-600/50 text-sky-300 border border-sky-500/30">Track</button></td>
+          const row = document.createElement('div');
+          row.className = 'p-3 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs';
+          row.innerHTML = `
+            <div class="min-w-0">
+              <div class="font-bold text-white"><span class="text-sky-400 font-mono">${escapeHtml(t.train_number)}</span> ${escapeHtml(t.train_name)}</div>
+              <div class="font-mono text-slate-400 mt-0.5">${escapeHtml(t.departure_time || '--:--')} → ${escapeHtml(t.arrival_time || '--:--')} • ${escapeHtml(dur)}</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" class="vc-ask-train-btn px-2.5 py-1 rounded-lg bg-sky-600/25 hover:bg-sky-600/40 text-sky-300 border border-sky-500/30 font-semibold">Ask Voice</button>
+              <button type="button" class="vc-open-train-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold">Full Route →</button>
+            </div>
           `;
-          tbody.appendChild(tr);
+          row.querySelector('.vc-ask-train-btn').onclick = () => {
+            setAiPrompt(`${t.train_number} ${b.to_station_code} kab pahunchegi?`);
+            askAiAssistant();
+          };
+          row.querySelector('.vc-open-train-btn').onclick = () => {
+            openTrainDetailPage(t.train_number, b.to_station_code, { fromResults: false });
+          };
+          listEl.appendChild(row);
         });
       } else {
-        betweenCard.classList.add('hidden');
+        vcBetween.classList.add('hidden');
       }
 
+      const freshBadge = document.getElementById('vc-freshness-badge');
       if (data.train_data) {
-        renderTrainData(data.train_data, false);
+        renderTrainDetailFor('vc', data.train_data);
+        document.getElementById('vc-source-tag').textContent = `Source: ${data.train_data.data_source}`;
+        freshBadge.textContent = `${data.train_data.data_freshness} DATA`;
+        freshBadge.className = data.train_data.data_freshness === 'LIVE'
+          ? 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+          : data.train_data.data_freshness === 'ESTIMATED'
+            ? 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/30'
+            : 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/30';
       } else {
-        document.getElementById('telemetry-card').classList.add('hidden');
-        document.getElementById('target-station-card').classList.add('hidden');
+        document.getElementById('vc-telemetry-card').classList.add('hidden');
+        document.getElementById('vc-target-card').classList.add('hidden');
         if (!data.trains_between_data) {
-          document.getElementById('source-tag').textContent = 'Source: Gemini NLU Clarification';
-          document.getElementById('freshness-badge').textContent = 'CONVERSATION';
+          document.getElementById('vc-source-tag').textContent = 'Source: Gemini NLU Clarification';
+          freshBadge.textContent = 'CONVERSATION';
         } else {
-          document.getElementById('source-tag').textContent = 'Source: RailRadar Route Search';
-          document.getElementById('freshness-badge').textContent = 'SCHEDULE';
+          document.getElementById('vc-source-tag').textContent = 'Source: RailRadar Route Search';
+          freshBadge.textContent = 'SCHEDULE';
         }
+        freshBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700';
       }
 
       const ttsStatus = document.getElementById('tts-status-text');
@@ -760,7 +2141,7 @@
           body: JSON.stringify(payload),
         });
         const data = await res.json();
-        document.getElementById('json-viewer').textContent = JSON.stringify(data, null, 2);
+        document.getElementById('vc-json-viewer').textContent = JSON.stringify(data, null, 2);
 
         if (!res.ok) {
           alert(`Assistant Error (${data.code || res.status}): ${data.error || 'Request failed'}\n${data.details || ''}`);
@@ -772,96 +2153,36 @@
       } finally {
         btn.disabled = false;
         spinner.classList.add('hidden');
-        label.textContent = 'Ask RailSaathi';
+        label.textContent = 'Send Command to RailSaathi';
       }
     }
 
-    async function fetchTrainData() {
-      const trainNumber = document.getElementById('train-input').value.trim();
-      const station = document.getElementById('station-input').value.trim();
-      const query = station ? `?station=${encodeURIComponent(station)}` : '';
-      const res = await fetch(`/api/trains/${trainNumber}/live${query}`);
-      const data = await res.json();
-      document.getElementById('json-viewer').textContent = JSON.stringify(data, null, 2);
-      if (!res.ok) {
-        alert(`Error (${data.code}): ${data.error}`);
-        return;
-      }
-      document.getElementById('nlu-bar').classList.add('hidden');
-      document.getElementById('between-card').classList.add('hidden');
-      renderTrainData(data, true);
-    }
-
-    async function loadScenario(name) {
-      const station = document.getElementById('station-input').value.trim();
-      const query = station ? `?station=${encodeURIComponent(station)}` : '';
-      const res = await fetch(`/api/trains/simulate/${name}${query}`);
-      const data = await res.json();
-      document.getElementById('json-viewer').textContent = JSON.stringify(data, null, 2);
-      document.getElementById('nlu-bar').classList.add('hidden');
-      document.getElementById('between-card').classList.add('hidden');
-      renderTrainData(data, true);
-    }
-
-    function renderTrainData(data, updateVoiceText = true) {
-      if (updateVoiceText) {
-        currentSpokenText = data.voice_summary;
-        document.getElementById('voice-summary-text').textContent = data.voice_summary;
-      }
-      document.getElementById('source-tag').textContent = `Source: ${data.data_source}`;
-      const badge = document.getElementById('freshness-badge');
-      badge.textContent = `${data.data_freshness} DATA`;
-      badge.className = data.data_freshness === 'LIVE'
-        ? 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
-        : data.data_freshness === 'ESTIMATED'
-          ? 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/30'
-          : 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/30';
-
-      // Target Station Card
-      const targetCard = document.getElementById('target-station-card');
-      if (data.target_station) {
-        targetCard.classList.remove('hidden');
-        document.getElementById('target-station-title').textContent = `${data.target_station.station_name} (${data.target_station.station_code})`;
-        document.getElementById('target-status-badge').textContent = data.target_station.status;
-        document.getElementById('target-eta').textContent = data.target_station.expected_arrival || 'N/A';
-        document.getElementById('target-sched').textContent = data.target_station.scheduled_arrival || 'N/A';
-        document.getElementById('target-platform').textContent = data.target_station.platform ? `PF ${data.target_station.platform}` : 'TBA';
-        document.getElementById('target-stops-left').textContent = `${data.target_station.stations_remaining_count}`;
-      } else {
-        targetCard.classList.add('hidden');
-      }
-
-      // Telemetry Card
-      document.getElementById('telemetry-card').classList.remove('hidden');
-      document.getElementById('train-number').textContent = data.train_number;
-      document.getElementById('train-name').textContent = data.train_name;
-      document.getElementById('status-text').textContent = data.running_status;
-      document.getElementById('exact-location-desc').textContent = data.current_location?.readable_location
-        ? `📍 ${data.current_location.readable_location}`
-        : `📍 ${data.running_status}`;
-      document.getElementById('last-station-name').textContent = data.last_reported_station
-        ? `${data.last_reported_station.station_name} (${data.last_reported_station.station_code})`
-        : 'N/A';
-      document.getElementById('next-station-name').textContent = data.next_station
-        ? `${data.next_station.station_name} (${data.next_station.station_code})`
-        : 'Destination';
-
-      // Stations Table
-      const tbody = document.getElementById('stations-table-body');
-      tbody.innerHTML = '';
-      (data.all_stations || []).forEach((st) => {
-        const isTarget = data.target_station && st.station_code === data.target_station.station_code;
-        const tr = document.createElement('tr');
-        tr.className = isTarget ? 'bg-sky-500/15 font-semibold' : (st.has_departed ? 'opacity-40' : '');
-        tr.innerHTML = `
-          <td class="py-2 px-3 text-white">${st.station_name} <span class="text-slate-500">(${st.station_code})</span></td>
-          <td class="py-2 px-3 text-slate-400">${st.scheduled_arrival || st.scheduled_departure || '--:--'}</td>
-          <td class="py-2 px-3 text-emerald-400">${st.actual_or_estimated_arrival || st.scheduled_arrival || '--:--'}</td>
-          <td class="py-2 px-3 text-sky-400">${st.platform || '-'}</td>
-          <td class="py-2 px-3">${st.has_departed ? 'Departed' : (isTarget ? 'YOUR STOP' : 'Upcoming')}</td>
-        `;
-        tbody.appendChild(tr);
-      });
+    // -------------------------------------------------------------------------
+    // Audio Playback Helpers
+    // -------------------------------------------------------------------------
+    async function speakSummaryText(text) {
+      if (!text) return;
+      currentSpokenText = text;
+      try {
+        const lang = document.getElementById('sarvam-lang').value || 'en-IN';
+        const res = await fetch('/api/voice/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text,
+            language_code: lang,
+            speaker: document.getElementById('sarvam-speaker').value,
+            pace: parseFloat(document.getElementById('pace-slider').value),
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data.audio_base64) {
+          audioPlayer.src = `data:audio/${data.audio_format || 'wav'};base64,${data.audio_base64}`;
+          audioPlayer.play().catch(() => browserFallbackSpeak());
+          return;
+        }
+      } catch (e) {}
+      browserFallbackSpeak();
     }
 
     function replayAudio() {
@@ -881,11 +2202,9 @@
       window.speechSynthesis.speak(u);
     }
 
-    function copyJson() {
-      navigator.clipboard.writeText(document.getElementById('json-viewer').textContent);
-    }
-
+    // Initialize
     checkHealth();
+    showPage((window.location.hash || '').replace(/^#\/?/, '') || 'home', { pushHash: false });
   </script>
 </body>
 </html>
