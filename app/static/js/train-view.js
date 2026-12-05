@@ -196,18 +196,43 @@ async function spotTrainDashboard() {
 }
 
 async function fetchTrainData() {
-  const trainNumber = document.getElementById('train-input').value.trim();
-  const station = acControllers.directStation.getQueryValue();
+  const trainNumber = (document.getElementById('train-input')?.value || '').trim();
+  const station = acControllers.directStation?.getQueryValue?.() || '';
   await openTrainDetailPage(trainNumber, station, { fromResults: false });
 }
 
 async function openTrainDetailPage(trainNumber, stationCode, { fromResults = false } = {}) {
   const query = stationCode ? `?station=${encodeURIComponent(stationCode)}` : '';
-  const res = await fetch(`/api/trains/${encodeURIComponent(trainNumber)}/live${query}`);
-  const data = await res.json();
-  if (!res.ok) {
-    alert(`Error (${data.code || res.status}): ${data.error || 'Failed to fetch train'}`);
-    return;
+  let data = null;
+  let usedOffline = false;
+  try {
+    const res = await fetch(`/api/trains/${encodeURIComponent(trainNumber)}/live${query}`);
+    const body = await res.json();
+    if (!res.ok) {
+      alert(`Error (${body.code || res.status}): ${body.error || 'Failed to fetch train'}`);
+      return;
+    }
+    data = body;
+    if (typeof cacheTrainForOffline === 'function') cacheTrainForOffline(data);
+  } catch (err) {
+    const cached = typeof getOfflineCachedTrain === 'function' ? getOfflineCachedTrain(trainNumber) : null;
+    if (cached && typeof computeOfflineDeadReckoning === 'function') {
+      data = computeOfflineDeadReckoning(cached);
+      usedOffline = true;
+    } else {
+      alert(`Network error: ${err.message}`);
+      return;
+    }
+  }
+
+  const offlineBanner = document.getElementById('td-offline-banner');
+  if (offlineBanner) {
+    if (usedOffline && data) {
+      offlineBanner.textContent = `📶 Offline Mode — Estimated schedule position (${data._offlineMinutesAgo || 0}m since last signal).`;
+      offlineBanner.classList.remove('hidden');
+    } else {
+      offlineBanner.classList.add('hidden');
+    }
   }
 
   currentTrackContext = {
@@ -225,7 +250,7 @@ async function openTrainDetailPage(trainNumber, stationCode, { fromResults = fal
 }
 
 async function loadScenario(name, stationOverride = null) {
-  const station = stationOverride !== null ? stationOverride : acControllers.directStation.getQueryValue();
+  const station = stationOverride !== null ? stationOverride : (acControllers.directStation?.getQueryValue?.() || '');
   const query = station ? `?station=${encodeURIComponent(station)}` : '';
   const res = await fetch(`/api/trains/simulate/${name}${query}`);
   const data = await res.json();
@@ -315,9 +340,20 @@ function setRouteViewMode(prefix, mode) {
 }
 
 function renderTrainDetailFor(prefix, data) {
+  if (data?.train_number) {
+    saveRecentTrain({
+      train_number: data.train_number,
+      train_name: data.train_name,
+      source_code: data.journey_overview?.origin_station_code || null,
+      destination_code: data.journey_overview?.destination_station_code || null,
+      target_station: data.target_station?.station_code || null,
+    });
+  }
   if (prefix === 'td') {
     currentTrainPageData = data;
     currentSpokenText = data.voice_summary;
+    if (typeof syncTrainWakeAlarmButton === 'function') syncTrainWakeAlarmButton();
+    if (typeof loadCoachPulse === 'function') loadCoachPulse(data.train_number);
     document.getElementById('td-voice-summary').textContent = data.voice_summary;
     document.getElementById('td-source-tag').textContent = data.data_source;
     document.getElementById('td-json-viewer').textContent = JSON.stringify(data, null, 2);

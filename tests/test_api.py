@@ -295,6 +295,34 @@ def test_rate_limit_exceeded(client: TestClient):
         assert body["code"] == "RATE_LIMIT_EXCEEDED"
 
 
+def test_monthly_quota_rate_limit_message_and_stale_fallback(client: TestClient):
+    """Verify monthly quota details surface clearly and stale cache serves as 429 fallback when present."""
+    quota_response = httpx.Response(
+        status_code=429,
+        headers={"X-RateLimit-Limit-Month": "100", "X-RateLimit-Remaining-Month": "0"},
+        json={"success": False, "error": {"code": "TOO_MANY_REQUESTS", "message": "Monthly quota exceeded. Maximum 100 requests per month."}},
+        request=httpx.Request("GET", "https://api.railradar.in/v1/trains/12919/live"),
+    )
+
+    with patch("httpx.AsyncClient.get", new_callable=AsyncMock, return_value=quota_response):
+        res_cold = client.get("/api/trains/12919/live")
+        assert res_cold.status_code == 429
+        assert "Monthly quota exceeded" in res_cold.json()["error"]
+        assert "RAILRADAR_API_KEY" in res_cold.json()["error"]
+
+    # Seed stale cache, expire fresh TTL, and verify 429 falls back cleanly to stale cached payload
+    from app.services.cache_service import get_railway_cache
+    cache = get_railway_cache()
+    cache.set("live:12919", MOCK_LIVE_ON_TIME_PAYLOAD, ttl_seconds=60)
+    cache._store["live:12919"].expires_at = 0.0
+
+    with patch("httpx.AsyncClient.get", new_callable=AsyncMock, return_value=quota_response):
+        res_warm = client.get("/api/trains/12919/live")
+        assert res_warm.status_code == 200
+        assert res_warm.json()["train_number"] == "12919"
+        assert res_warm.json()["raw_data_summary"]["cache_hit"] is True
+
+
 def test_upstream_auth_failure(client: TestClient):
     """Test RailRadar 401 returns 502 with AUTHENTICATION_FAILED."""
     mock_response = httpx.Response(

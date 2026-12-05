@@ -1,7 +1,7 @@
 """Train domain models and response schemas."""
 
 from enum import Enum
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Literal
 from pydantic import BaseModel, Field
 
 
@@ -218,3 +218,57 @@ class TrainsBetweenResponse(BaseModel):
     count: int = Field(0, description="Number of direct trains found")
     trains: List[TrainBetweenItem] = Field(default_factory=list, description="Matching trains")
     voice_summary: str = Field(..., description="Concise summary of available trains")
+
+
+class ScannedTicketInfo(BaseModel):
+    """Structured train/ticket fields extracted from an uploaded ticket or platform board photo."""
+
+    is_valid_ticket_or_board: bool = Field(
+        True,
+        description="True ONLY if the image genuinely shows an Indian Railways ticket or railway station board with legible details; False for non-ticket/blurry/unrelated images.",
+    )
+    rejection_reason: Optional[str] = Field(
+        None,
+        description="Short reason why the image was rejected when not a valid ticket/board or missing required route/train fields.",
+    )
+    train_number: Optional[str] = Field(None, description="4 or 5-digit train number if clearly visible")
+    train_name: Optional[str] = Field(None, description="Train name if clearly visible")
+    pnr: Optional[str] = Field(None, description="Exact 10-digit PNR number if clearly visible")
+    from_station: Optional[str] = Field(None, description="Origin/boarding railway station code or name if clearly visible")
+    to_station: Optional[str] = Field(None, description="Destination railway station code or name if clearly visible")
+    travel_date: Optional[str] = Field(None, description="Journey date in YYYY-MM-DD if clearly present")
+    travel_class: Optional[str] = Field(None, description="Travel class (SL, 3A, 2A, 1A, CC, 2S)")
+    coach_seat: Optional[str] = Field(None, description="Coach and seat/berth number (e.g. 'B2 / 34')")
+    passenger_name: Optional[str] = Field(None, description="Primary passenger name if clearly shown")
+    confidence_note: Optional[str] = Field(None, description="Brief summary of what was extracted")
+    verified_by_railway: bool = Field(False, description="True when train number and stations matched official railway data")
+
+
+class CoachPulseReportRequest(BaseModel):
+    """Passenger-submitted live coach comfort & crowd report."""
+
+    coach: str = Field(..., min_length=1, max_length=10, pattern=r"^[A-Za-z0-9_-]{1,10}$", description="Coach code (e.g. B2, S4, A1, GEN)")
+    crowd_level: Literal["low", "medium", "packed"]
+    ac_status: Literal["ok", "issue", "na"] = "ok"
+    water_status: Literal["ok", "empty"] = "ok"
+    note: Optional[str] = Field(None, max_length=160)
+
+
+class CoachPulseCoachSummary(BaseModel):
+    """Aggregated comfort metrics for one coach."""
+
+    coach: str
+    reports_count: int
+    dominant_crowd: Literal["low", "medium", "packed"]
+    ac_status: str
+    water_status: str
+    last_reported_at: str
+
+
+class CoachPulseResponse(BaseModel):
+    """Aggregated crowd-sourced coach comfort feed for a train."""
+
+    train_number: str
+    total_reports: int
+    coaches: List[CoachPulseCoachSummary] = Field(default_factory=list)
+    recent_reports: List[Dict[str, Any]] = Field(default_factory=list)

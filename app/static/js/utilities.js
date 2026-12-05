@@ -1,14 +1,5 @@
-/* utilities.js — Language Preferences, Bottom Utilities (Hotels, Hospitals, Food Order with Ticket Auto-Fill & Confirmation, Settings),
+/* utilities.js — Language Preferences, Station Utilities (Hotel, Settings),
    Journey Share & Railway Complaint (Tag/Email), and Multilingual Predefined Problem Support Chatbot */
-
-const FOOD_MENU_ITEMS = [
-  { id: 'thali', name: 'Deluxe Veg Rail Thali', stall: 'IRCTC Jan Ahaar Express', price: 140, prep: '15 min', veg: true },
-  { id: 'biryani', name: 'Hyderabadi Veg Dum Biryani + Raita', stall: 'Biryani Junction Stall #4', price: 165, prep: '15 min', veg: true },
-  { id: 'masala-dosa', name: 'South Indian Masala Dosa & Sambar', stall: 'Udupi Express Platform Kitchen', price: 95, prep: '10 min', veg: true },
-  { id: 'chai-samosa', name: '2x Hot Samosa + Masala Chai Flask', stall: 'Platform Chai Point', price: 60, prep: '5 min', veg: true },
-  { id: 'paneer-combo', name: 'Paneer Butter Masala + 3 Butter Roti', stall: 'Sattvik Rail Kitchen', price: 185, prep: '20 min', veg: true },
-  { id: 'water-snack', name: 'Rail Neer 1L + Sandwich Combo', stall: 'Quick Bite Kiosk', price: 75, prep: '5 min', veg: true },
-];
 
 const SUPPORT_FAQ_KB = [
   {
@@ -89,7 +80,7 @@ const SUPPORT_FAQ_KB = [
       od: 'ତୁରନ୍ତ ରେଳବାଇ ହେଲ୍ପଲାଇନ୍ ୧୩୯ (କିମ୍ବା ୧୦୮) କୁ କଲ୍ କରନ୍ତୁ ଏବଂ TTE କିମ୍ବା ଗାର୍ଡଙ୍କୁ ଜଣାନ୍ତୁ। ପରବର୍ତ୍ତୀ ଷ୍ଟେସନରେ ଡାକ୍ତର/ଆମ୍ବୁଲାନ୍ସ ବ୍ୟବସ୍ଥା କରାଯିବ।',
     },
     actions: [
-      { label: 'Find Nearest Hospital', fn: "openUtilityModal('hospital')" },
+      { label: 'Dial Ambulance 108', href: 'tel:108' },
       { label: 'Tag @RailwaySeva / Email', fn: "openShareComplaintModal('medical')" },
     ],
   },
@@ -171,7 +162,6 @@ const SUPPORT_FAQ_KB = [
     },
     actions: [
       { label: 'Report Catering Issue', fn: "openShareComplaintModal('catering')" },
-      { label: 'Order Verified Food', fn: "openUtilityModal('food')" },
     ],
   },
   {
@@ -256,11 +246,24 @@ const SUPPORT_FAQ_KB = [
   },
 ];
 
-let foodCart = {}; // { itemId: qty }
-
 // ---------------------------------------------------------------------------
 // App-Wide Language Preference (Settings + Support Bot + AI Voice Sync)
 // ---------------------------------------------------------------------------
+const VOICE_SAMPLE_HINTS = {
+  en: 'Try saying: "Where is train 15103?" or "Trains from Gorakhpur to Banaras"',
+  hi: 'बोलकर पूछें: "15103 कहाँ है?" या "गोरखपुर से बनारस की ट्रेन"',
+  hinglish: 'Bolkar poochein: "15103 Banaras kab pahunchegi?" ya "Gorakhpur se Banaras train"',
+  bn: 'বলুন: "১৫১০৩ ট্রেন এখন কোথায়?" অথবা "গোরখপুর থেকে বারাণসী ট্রেন"',
+  ta: 'பேசி கேளுங்கள்: "15103 ரயில் எங்கே உள்ளது?"',
+  te: 'మాట్లాడి అడగండి: "15103 రైలు ఎక్కడ ఉంది?"',
+  mr: 'बोलून विचारा: "१५१०३ ट्रेन कुठे आहे?"',
+  gu: 'બોલીને પૂછો: "15103 ટ્રેન ક્યાં છે?"',
+  kn: 'ಮಾತನಾಡಿ ಕೇಳಿ: "15103 ರೈಲು ಎಲ್ಲಿದೆ?"',
+  ml: 'സംസാരിച്ച് ചോദിക്കൂ: "15103 ട്രെയിൻ എവിടെയാണ്?"',
+  pa: 'ਬੋਲ ਕੇ ਪੁੱਛੋ: "15103 ਟ੍ਰੇਨ ਕਿੱਥੇ ਹੈ?"',
+  od: 'କହି ପଚାରନ୍ତୁ: "15103 ଟ୍ରେନ୍ କେଉଁଠି ଅଛି?"',
+};
+
 function setAppLanguage(lang) {
   currentAppLang = APP_LANG_TO_BCP47[lang] ? lang : 'en';
   try {
@@ -275,6 +278,19 @@ function setAppLanguage(lang) {
   const sarvamLang = document.getElementById('sarvam-lang');
   if (sarvamLang) {
     sarvamLang.value = APP_LANG_TO_BCP47[currentAppLang] || 'en-IN';
+  }
+
+  document.querySelectorAll('[data-home-lang]').forEach((btn) => {
+    const active = btn.dataset.homeLang === currentAppLang;
+    btn.className = active
+      ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm transition'
+      : 'px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100/80 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-sky-500/15 hover:text-sky-700 dark:hover:text-sky-300 border border-slate-200/70 dark:border-slate-700/70 transition';
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+
+  const hintEl = document.getElementById('home-voice-sample-hint');
+  if (hintEl) {
+    hintEl.textContent = VOICE_SAMPLE_HINTS[currentAppLang] || VOICE_SAMPLE_HINTS.en;
   }
 
   if (currentPage === 'support-bot') {
@@ -297,25 +313,116 @@ function getActiveStationContext() {
         name: st.station_name || st.station_code || 'Current Station',
         trainNumber: td.train_number || '',
         trainName: td.train_name || '',
+        fromTrain: true,
       };
     }
   }
   const dashTarget = acControllers?.targetStation?.selectedItem;
   if (dashTarget) {
-    return { code: dashTarget.station_code, name: dashTarget.station_name, trainNumber: '', trainName: '' };
+    return { code: dashTarget.station_code, name: dashTarget.station_name, trainNumber: '', trainName: '', fromTrain: true };
   }
   const dashTo = acControllers?.to?.selectedItem;
   if (dashTo) {
-    return { code: dashTo.station_code, name: dashTo.station_name, trainNumber: '', trainName: '' };
+    return { code: dashTo.station_code, name: dashTo.station_name, trainNumber: '', trainName: '', fromTrain: true };
   }
-  return { code: 'NDLS', name: 'New Delhi', trainNumber: '', trainName: '' };
+  return { code: 'NDLS', name: 'New Delhi', trainNumber: '', trainName: '', fromTrain: false };
+}
+
+let userLiveLocationCache = null; // { lat, lon, label, mapsPinUrl, fetchedAt }
+let userLiveLocationPromise = null;
+
+async function getUserLiveLocation(force = false) {
+  if (!force && userLiveLocationCache && (Date.now() - userLiveLocationCache.fetchedAt) < 60000) {
+    return userLiveLocationCache;
+  }
+  if (!force && userLiveLocationPromise) return userLiveLocationPromise;
+  if (!navigator.geolocation) {
+    throw new Error('Geolocation is not supported by this browser.');
+  }
+
+  userLiveLocationPromise = new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(5));
+        const lon = Number(pos.coords.longitude.toFixed(5));
+        let label = `${lat}, ${lon}`;
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 3500);
+          const geoRes = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=14`,
+            { signal: ctrl.signal }
+          );
+          clearTimeout(timer);
+          if (geoRes.ok) {
+            const geo = await geoRes.json();
+            const a = geo.address || {};
+            const area = a.suburb || a.neighbourhood || a.town || a.city_district || '';
+            const city = a.city || a.state_district || a.county || a.state || '';
+            const parts = [area, city].filter(Boolean);
+            if (parts.length) label = parts.join(', ');
+          }
+        } catch (e) {}
+
+        userLiveLocationCache = {
+          lat,
+          lon,
+          label,
+          mapsPinUrl: `https://maps.google.com/?q=${lat},${lon}`,
+          fetchedAt: Date.now(),
+        };
+        resolve(userLiveLocationCache);
+      },
+      (err) => {
+        reject(new Error(err?.message || 'Location permission denied'));
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+    );
+  }).finally(() => {
+    userLiveLocationPromise = null;
+  });
+
+  return userLiveLocationPromise;
+}
+
+async function refreshUtilityLiveLocation(target, force = false) {
+  const barIdMap = {
+    hotel: 'hotel-live-loc-bar',
+    share: 'sc-live-loc-bar',
+  };
+  const inputIdMap = {
+    hotel: 'hotel-station-input',
+    share: 'sc-station-input',
+  };
+
+  const barEl = document.getElementById(barIdMap[target]);
+  const inputEl = document.getElementById(inputIdMap[target]);
+  if (barEl) barEl.textContent = '📍 Auto-fetching your live GPS location...';
+
+  try {
+    const loc = await getUserLiveLocation(force);
+    if (barEl) {
+      barEl.textContent = `🛰️ Live GPS: ${loc.label} (${loc.lat}, ${loc.lon})`;
+    }
+    const curVal = (inputEl?.value || '').trim();
+    const isDefaultFallback = !curVal || curVal === 'New Delhi (NDLS)';
+    if (inputEl && (force || isDefaultFallback)) {
+      inputEl.value = loc.label;
+    }
+    if (target === 'hotel') refreshHotelLinks();
+    if (target === 'share') buildShareAndComplaintText();
+  } catch (err) {
+    if (barEl) {
+      barEl.textContent = `📍 Live GPS unavailable (${err.message}) — enter station/city manually.`;
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
-// Utility Normal View (Hotels, Hospitals, Food Order, Settings)
+// Utility Normal View (Hotels, Settings)
 // ---------------------------------------------------------------------------
 function openUtilityModal(tab) {
-  const tabs = ['hotel', 'hospital', 'food', 'settings'];
+  const tabs = ['hotel', 'settings'];
   currentUtilityTab = tabs.includes(tab) ? tab : 'hotel';
   showPage('utility', { pushHash: false });
 
@@ -333,8 +440,6 @@ function openUtilityModal(tab) {
 
   const ctx = getActiveStationContext();
   if (currentUtilityTab === 'hotel') renderHotelUtility(ctx);
-  if (currentUtilityTab === 'hospital') renderHospitalUtility(ctx);
-  if (currentUtilityTab === 'food') renderFoodUtility(ctx);
   if (currentUtilityTab === 'settings') renderSettingsUtility();
 }
 
@@ -348,19 +453,28 @@ function closeUtilityModal() {
 
 function renderHotelUtility(ctx) {
   const stInput = document.getElementById('hotel-station-input');
-  if (stInput && !stInput.value.trim()) stInput.value = `${ctx.name} (${ctx.code})`;
+  if (stInput && !stInput.value.trim() && ctx.fromTrain) {
+    stInput.value = `${ctx.name} (${ctx.code})`;
+  }
   refreshHotelLinks();
+  refreshUtilityLiveLocation('hotel', false);
 }
 
 function refreshHotelLinks() {
-  const stationQuery = (document.getElementById('hotel-station-input')?.value || 'New Delhi Railway Station').trim();
+  const stationQuery = (document.getElementById('hotel-station-input')?.value || userLiveLocationCache?.label || 'New Delhi Railway Station').trim();
   const list = document.getElementById('hotel-results-list');
-  const qMaps = encodeURIComponent(`hotels near ${stationQuery} railway station India`);
+  const usingLiveCoords = Boolean(
+    userLiveLocationCache
+    && (!document.getElementById('hotel-station-input')?.value.trim() || stationQuery === userLiveLocationCache.label)
+  );
+  const mapsUrl = usingLiveCoords
+    ? `https://www.google.com/maps/search/hotels/@${userLiveLocationCache.lat},${userLiveLocationCache.lon},15z`
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`hotels near ${stationQuery} railway station India`)}`;
 
   const suggestions = [
     { name: `IRCTC Retiring Rooms & Dormitory — ${stationQuery}`, tag: 'Inside Station', price: '₹400 – ₹1,800', url: 'https://www.rr.irctctourism.com/' },
-    { name: `Budget Transit Stays near ${stationQuery}`, tag: '0.2 – 0.8 km', price: '₹800 – ₹2,000', url: `https://www.google.com/maps/search/?api=1&query=${qMaps}` },
-    { name: `Verified Business Hotels near ${stationQuery}`, tag: '1 – 2 km', price: '₹2,200 – ₹4,500', url: `https://www.google.com/maps/search/?api=1&query=${qMaps}` },
+    { name: `Budget Transit Stays near ${stationQuery}`, tag: usingLiveCoords ? 'Near Live GPS' : '0.2 – 0.8 km', price: '₹800 – ₹2,000', url: mapsUrl },
+    { name: `Verified Business Hotels near ${stationQuery}`, tag: usingLiveCoords ? 'Live GPS Area' : '1 – 2 km', price: '₹2,200 – ₹4,500', url: mapsUrl },
   ];
 
   list.innerHTML = suggestions.map((s) => `
@@ -375,193 +489,6 @@ function refreshHotelLinks() {
       </a>
     </div>
   `).join('');
-}
-
-function renderHospitalUtility(ctx) {
-  const stInput = document.getElementById('hospital-station-input');
-  if (stInput && !stInput.value.trim()) stInput.value = `${ctx.name} (${ctx.code})`;
-  refreshHospitalLinks();
-}
-
-function refreshHospitalLinks() {
-  const stationQuery = (document.getElementById('hospital-station-input')?.value || 'New Delhi Railway Station').trim();
-  const list = document.getElementById('hospital-results-list');
-  const qMaps = encodeURIComponent(`hospital emergency near ${stationQuery} railway station India`);
-
-  list.innerHTML = `
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-      <a href="tel:139" class="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-700 dark:text-rose-200 font-bold text-center hover:bg-rose-500/25 transition">📞 Railway Medical 139</a>
-      <a href="tel:108" class="p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-800 dark:text-amber-200 font-bold text-center hover:bg-amber-500/25 transition">🚑 Ambulance 108</a>
-      <a href="https://www.google.com/maps/search/?api=1&query=${qMaps}" target="_blank" rel="noopener noreferrer"
-        class="p-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-center transition">🗺️ Nearest Hospitals</a>
-    </div>
-    <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1 text-xs">
-      <div class="font-bold text-slate-900 dark:text-white">Station Medical Room &amp; Divisional Railway Hospital (${escapeHtml(stationQuery)})</div>
-      <p class="text-slate-600 dark:text-slate-400">Most major junctions provide a First-Aid Post at Station Master's office and rapid ambulance tie-ups. Use the map link above to locate 24×7 trauma &amp; emergency hospitals around ${escapeHtml(stationQuery)}.</p>
-    </div>
-  `;
-}
-
-// ---------------------------------------------------------------------------
-// Food Order with Booked Ticket Auto-Fill & Pre-Confirmation Step
-// ---------------------------------------------------------------------------
-function renderFoodUtility(ctx) {
-  document.getElementById('food-select-step').classList.remove('hidden');
-  document.getElementById('food-confirm-step').classList.add('hidden');
-  document.getElementById('food-order-status').classList.add('hidden');
-
-  const tickets = getBookedTickets();
-  const ticketBanner = document.getElementById('food-ticket-banner');
-  const ticketSelectWrap = document.getElementById('food-ticket-select-wrap');
-  const ticketSelect = document.getElementById('food-ticket-select');
-
-  if (tickets.length > 0) {
-    ticketBanner.className = 'p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs flex flex-wrap items-center justify-between gap-2';
-    ticketBanner.innerHTML = `<span class="text-emerald-800 dark:text-emerald-200">🎫 <strong>Booked Ticket Found:</strong> Auto-filled passenger &amp; seat details from PNR <code>${escapeHtml(tickets[0].pnr)}</code>.</span>`;
-
-    ticketSelectWrap.classList.remove('hidden');
-    ticketSelect.innerHTML = tickets.map((t, idx) =>
-      `<option value="${idx}">PNR ${escapeHtml(t.pnr)} • ${escapeHtml(t.trainNumber)} (${escapeHtml(t.coachSeat)})</option>`
-    ).join('');
-    applyBookedTicketToFoodForm(0);
-  } else {
-    ticketBanner.className = 'p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 text-xs flex flex-wrap items-center justify-between gap-2';
-    ticketBanner.innerHTML = `
-      <span class="text-amber-800 dark:text-amber-200">ℹ️ No booked ticket found — please enter your Delivery Station, Train #, and Coach/Seat below (or book a ticket first).</span>
-      <button type="button" onclick="closeUtilityModal(); openTicketBookingModal();" class="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold text-[11px]">🎫 Book Ticket</button>
-    `;
-    ticketSelectWrap.classList.add('hidden');
-
-    const stEl = document.getElementById('food-station-input');
-    const trEl = document.getElementById('food-train-input');
-    if (stEl && !stEl.value.trim()) stEl.value = `${ctx.name} (${ctx.code})`;
-    if (trEl && !trEl.value.trim() && ctx.trainNumber) trEl.value = ctx.trainNumber;
-  }
-
-  renderFoodMenu();
-}
-
-function applyBookedTicketToFoodForm(index) {
-  const tickets = getBookedTickets();
-  const t = tickets[Number(index) || 0];
-  if (!t) return;
-  const stEl = document.getElementById('food-station-input');
-  const trEl = document.getElementById('food-train-input');
-  const coachEl = document.getElementById('food-coach-input');
-  const paxEl = document.getElementById('food-pax-input');
-
-  if (stEl) stEl.value = t.toStation || t.fromStation || '';
-  if (trEl) trEl.value = t.trainNumber || '';
-  if (coachEl) coachEl.value = t.coachSeat || '';
-  if (paxEl) paxEl.value = t.passengerName || '';
-}
-
-function updateFoodCart(itemId, delta) {
-  const next = (foodCart[itemId] || 0) + delta;
-  if (next <= 0) delete foodCart[itemId];
-  else foodCart[itemId] = next;
-  renderFoodMenu();
-}
-
-function renderFoodMenu() {
-  const container = document.getElementById('food-menu-list');
-  const totalEl = document.getElementById('food-cart-total');
-  const orderBtn = document.getElementById('food-place-order-btn');
-
-  let total = 0;
-  let itemCount = 0;
-
-  container.innerHTML = FOOD_MENU_ITEMS.map((item) => {
-    const qty = foodCart[item.id] || 0;
-    total += qty * item.price;
-    itemCount += qty;
-    return `
-      <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
-        <div class="min-w-0">
-          <div class="flex items-center gap-1.5">
-            <span class="w-2.5 h-2.5 rounded-sm border border-emerald-600 flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span></span>
-            <span class="font-bold text-slate-900 dark:text-white truncate">${escapeHtml(item.name)}</span>
-          </div>
-          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(item.stall)} • ${escapeHtml(item.prep)} • <strong class="text-emerald-600 dark:text-emerald-400">₹${item.price}</strong></div>
-        </div>
-        <div class="shrink-0 flex items-center gap-1.5">
-          ${qty > 0 ? `
-            <button type="button" onclick="updateFoodCart('${item.id}', -1)" class="w-6 h-6 rounded-lg bg-slate-200 dark:bg-slate-800 font-bold text-slate-800 dark:text-white">-</button>
-            <span class="w-5 text-center font-mono font-bold text-slate-900 dark:text-white">${qty}</span>
-            <button type="button" onclick="updateFoodCart('${item.id}', 1)" class="w-6 h-6 rounded-lg bg-sky-600 text-white font-bold">+</button>
-          ` : `
-            <button type="button" onclick="updateFoodCart('${item.id}', 1)" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">+ Add</button>
-          `}
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  if (totalEl) totalEl.textContent = `${itemCount} item${itemCount === 1 ? '' : 's'} • ₹${total}`;
-  if (orderBtn) orderBtn.disabled = itemCount === 0;
-}
-
-function reviewFoodOrderBeforeConfirm() {
-  const station = (document.getElementById('food-station-input')?.value || '').trim();
-  const trainNo = (document.getElementById('food-train-input')?.value || '').trim();
-  const coachSeat = (document.getElementById('food-coach-input')?.value || '').trim();
-  const paxName = (document.getElementById('food-pax-input')?.value || '').trim();
-
-  const items = FOOD_MENU_ITEMS.filter((i) => foodCart[i.id] > 0);
-  if (!items.length) return;
-  if (!station || !trainNo || !coachSeat) {
-    alert('Please fill Delivery Station, Train #, and Coach/Seat before confirming your order.');
-    return;
-  }
-
-  const total = items.reduce((acc, i) => acc + foodCart[i.id] * i.price, 0);
-  const itemsHtml = items.map((i) => `<li>${foodCart[i.id]}× ${escapeHtml(i.name)} — ₹${foodCart[i.id] * i.price}</li>`).join('');
-
-  document.getElementById('food-confirm-summary').innerHTML = `
-    <div class="space-y-2 text-xs">
-      <div class="grid grid-cols-2 gap-2">
-        <div><span class="text-slate-500 block">Delivery Station</span><strong class="text-slate-900 dark:text-white">${escapeHtml(station)}</strong></div>
-        <div><span class="text-slate-500 block">Train &amp; Seat</span><strong class="text-slate-900 dark:text-white">${escapeHtml(trainNo)} • ${escapeHtml(coachSeat)}</strong></div>
-        ${paxName ? `<div><span class="text-slate-500 block">Passenger</span><strong class="text-slate-900 dark:text-white">${escapeHtml(paxName)}</strong></div>` : ''}
-        <div><span class="text-slate-500 block">Total Payable</span><strong class="text-emerald-600 dark:text-emerald-400 text-sm">₹${total}</strong></div>
-      </div>
-      <ul class="list-disc pl-5 text-slate-700 dark:text-slate-300 pt-1">${itemsHtml}</ul>
-    </div>
-  `;
-
-  document.getElementById('food-select-step').classList.add('hidden');
-  document.getElementById('food-confirm-step').classList.remove('hidden');
-}
-
-function backToEditFoodOrder() {
-  document.getElementById('food-confirm-step').classList.add('hidden');
-  document.getElementById('food-select-step').classList.remove('hidden');
-}
-
-function confirmPlaceFoodOrder() {
-  const station = (document.getElementById('food-station-input')?.value || '').trim();
-  const trainNo = (document.getElementById('food-train-input')?.value || '').trim();
-  const coachSeat = (document.getElementById('food-coach-input')?.value || '').trim();
-  const paxName = (document.getElementById('food-pax-input')?.value || '').trim();
-  const statusEl = document.getElementById('food-order-status');
-
-  const items = FOOD_MENU_ITEMS.filter((i) => foodCart[i.id] > 0).map((i) => `${foodCart[i.id]}x ${i.name}`);
-  if (!items.length) return;
-
-  const total = FOOD_MENU_ITEMS.reduce((acc, i) => acc + (foodCart[i.id] || 0) * i.price, 0);
-  const orderId = 'RSF-' + Math.floor(100000 + Math.random() * 900000);
-  try {
-    const existing = JSON.parse(localStorage.getItem(FOOD_ORDERS_KEY) || '[]');
-    existing.unshift({ orderId, station, trainNo, coachSeat, paxName, items, total, createdAt: new Date().toISOString() });
-    localStorage.setItem(FOOD_ORDERS_KEY, JSON.stringify(existing.slice(0, 10)));
-  } catch (e) {}
-
-  foodCart = {};
-  document.getElementById('food-confirm-step').classList.add('hidden');
-  document.getElementById('food-select-step').classList.remove('hidden');
-  renderFoodMenu();
-  statusEl.classList.remove('hidden');
-  statusEl.innerHTML = `✅ Order <strong>${escapeHtml(orderId)}</strong> confirmed for <strong>${escapeHtml(station)}</strong> (Train ${escapeHtml(trainNo)}, ${escapeHtml(coachSeat)}) • Total ₹${total}.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -638,7 +565,7 @@ function openShareComplaintModal(presetCategory = 'delay') {
   const coachInput = document.getElementById('sc-coach-input');
   const catSelect = document.getElementById('sc-category');
 
-  const tickets = getBookedTickets();
+  const tickets = typeof getActiveBookedTickets === 'function' ? getActiveBookedTickets() : getBookedTickets();
   if (tickets.length && !pnrInput.value) {
     pnrInput.value = tickets[0].pnr;
     if (!coachInput.value) coachInput.value = tickets[0].coachSeat;
@@ -652,6 +579,7 @@ function openShareComplaintModal(presetCategory = 'delay') {
   }
   if (catSelect && presetCategory) catSelect.value = presetCategory;
   buildShareAndComplaintText();
+  refreshUtilityLiveLocation('share', false);
 }
 
 function closeShareComplaintModal() {
@@ -710,16 +638,17 @@ function buildShareAndComplaintText() {
   };
 
   const trackUrl = `${window.location.origin}/ui`;
+  const gpsPinLine = userLiveLocationCache ? `\nLive GPS: ${userLiveLocationCache.mapsPinUrl}` : '';
   let text = '';
   if (category === 'journey_share') {
-    const loc = td?.current_location?.readable_location || td?.running_status || 'En route';
+    const loc = td?.current_location?.readable_location || td?.running_status || (userLiveLocationCache ? `Near ${userLiveLocationCache.label}` : 'En route');
     const eta = td?.target_station ? `\nETA ${td.target_station.station_name}: ${td.target_station.expected_arrival || 'TBA'}` : '';
     const coachLine = coachVal ? `\nCoach/Seat: ${coachVal}` : '';
     const noteLine = note ? `\n${note}` : '';
     const linkLine = includeLink ? `\nTrack live: ${trackUrl}` : '';
-    text = `🚆 Travelling on ${trainVal}${stationVal ? ` near ${stationVal}` : ''}\nStatus: ${loc}${eta}${coachLine}${noteLine}${linkLine}\n#RailSaathi #IndianRailways`;
+    text = `🚆 Travelling on ${trainVal}${stationVal ? ` near ${stationVal}` : ''}\nStatus: ${loc}${eta}${coachLine}${gpsPinLine}${noteLine}${linkLine}\n#RailSaathi #IndianRailways`;
   } else {
-    text = `@RailMinIndia @RailwaySeva @IRCTCofficial\n[${issueLabels[category] || 'Passenger Grievance'}]\nTrain: ${trainVal}${stationVal ? `\nStation: ${stationVal}` : ''}${pnrVal ? `\nPNR: ${pnrVal}` : ''}${coachVal ? `\nCoach/Seat: ${coachVal}` : ''}\nIssue: ${note || 'Requesting immediate assistance from railway authorities.'}`;
+    text = `@RailMinIndia @RailwaySeva @IRCTCofficial\n[${issueLabels[category] || 'Passenger Grievance'}]\nTrain: ${trainVal}${stationVal ? `\nLocation: ${stationVal}` : ''}${pnrVal ? `\nPNR: ${pnrVal}` : ''}${coachVal ? `\nCoach/Seat: ${coachVal}` : ''}${gpsPinLine}\nIssue: ${note || 'Requesting immediate assistance from railway authorities.'}`;
   }
 
   const out = document.getElementById('sc-generated-text');

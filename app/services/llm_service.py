@@ -2,6 +2,8 @@
 
 import json
 import logging
+import re
+from datetime import datetime
 from typing import Any, List, Optional
 
 from google import genai
@@ -9,7 +11,7 @@ from google.genai import types
 
 from app.config import Settings, get_settings
 from app.models.assistant import LANGUAGE_LABEL_BY_BCP47, ParsedTrainIntent
-from app.models.train import LiveTrainResponse, TrainSearchResult, TrainsBetweenResponse
+from app.models.train import LiveTrainResponse, ScannedTicketInfo, TrainSearchResult, TrainsBetweenResponse
 from app.services.session_service import SessionContext
 
 logger = logging.getLogger(__name__)
@@ -48,7 +50,6 @@ Your task is to extract structured intent from the user's text:
    - "train_name_lookup": User mentions a train by NAME without giving its 4 or 5-digit number (e.g., "Malwa Express kahan hai?", "Banaras Intercity Bhopal kab aayegi?", "Where is Mumbai Rajdhani?"). Extract train_name_query and optional target_station!
    - "trains_between": User asks which trains run between two cities or stations (e.g., "Gorakhpur se Banaras kaunsi train hai?", "Trains from Delhi to Bhopal"). Extract origin_station and target_station!
    - "book_ticket": User wants to book a train ticket (e.g., "Book ticket for 15103 from Gorakhpur to Banaras in 3A", "Mujhe Bhopal ka ticket book karna hai"). Extract train_number/train_name_query, origin_station, target_station, travel_class (SL/3A/2A/1A/CC/2S), travel_date, passenger_name.
-   - "order_food": User wants to order food/meals/snacks on a train or station (e.g., "Order 2 veg thali on 15103 at Banaras", "Mujhe biryani order karna hai coach B2 seat 34"). Extract food_item, food_quantity, train_number, target_station, coach_seat.
    - "clarification_needed": User asks about a train without giving a train number, train name, OR origin+destination route (e.g., "Meri train kahan hai?"). NEVER guess or invent a train number!
    - "unsupported": Query is completely unrelated to Indian Railways or trains.
 2. train_number: Extract the exact 4 or 5-digit train number if provided (including spoken digits converted to digits). Set null if not provided. NEVER invent or hallucinate a train number.
@@ -124,7 +125,7 @@ class LLMService:
                 models.append(m)
         return models
 
-    async def _generate_with_fallback(self, contents: str, config: types.GenerateContentConfig) -> Any:
+    async def _generate_with_fallback(self, contents: Any, config: types.GenerateContentConfig) -> Any:
         """Try primary model and automatically fail over on 404/503/429 model-availability errors."""
         client = self._get_client()
         last_exc: Optional[Exception] = None
@@ -290,3 +291,135 @@ class LLMService:
 
         # Strip accidental markdown formatting just in case
         return reply_text.replace("**", "").replace("*", "").replace("#", "").strip()
+
+    _SCAN_PLACEHOLDERS = frozenset({
+        "null", "none", "n/a", "na", "nan", "unknown", "not visible", "not available",
+        "unavailable", "not shown", "not found", "origin", "destination", "source",
+        "from", "to", "station", "city", "address", "tbd", "tba", "passenger",
+        "scanned passenger", "coach / seat", "train", "-", "--", "---", "xxx",
+    })
+    _VALID_TRAVEL_CLASSES = frozenset({"SL", "3A", "2A", "1A", "CC", "2S", "EC", "3E", "GEN", "GN"})
+
+    @classmethod
+    def _clean_scan_field(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = " ".join(str(value).strip().split())
+        if not cleaned or cleaned.lower() in cls._SCAN_PLACEHOLDERS:
+            return None
+        return cleaned
+
+    @classmethod
+    def sanitize_scanned_ticket(cls, info: ScannedTicketInfo) -> ScannedTicketInfo:
+        """Normalize OCR fields and strip synthetic placeholder/invalid values to prevent hallucinations."""
+        train_raw = cls._clean_scan_field(info.train_number)
+        train_number: Optional[str] = None
+        if train_raw:
+            match = re.search(r"\b(\d{4,5})\b", train_raw)
+            if match and not re.fullmatch(r"0{4,5}", match.group(1)):
+                train_number = match.group(1)
+
+        pnr_raw = cls._clean_scan_field(info.pnr)
+        pnr: Optional[str] = None
+        if pnr_raw:
+            digits = re.sub(r"[\s-]+", "", pnr_raw)
+            if re.fullmatch(r"\d{10}", digits):
+                pnr = digits
+
+        date_raw = cls._clean_scan_field(info.travel_date)
+        travel_date: Optional[str] = None
+        if date_raw and re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_raw):
+            try:
+                datetime.strptime(date_raw, "%Y-%m-%d")
+                travel_date = date_raw
+            except ValueError:
+                travel_date = None
+
+        cls_raw = cls._clean_scan_field(info.travel_class)
+        travel_class = cls_raw.upper() if cls_raw and cls_raw.upper() in cls._VALID_TRAVEL_CLASSES else None
+
+        def _clean_station(raw_val: Optional[str]) -> Optional[str]:
+            st = cls._clean_scan_field(raw_val)
+            if not st or len(st) > 64 or not re.search(r"[A-Za-z]{2,}", st):
+                return None
+            if "@" in st or "http://" in st.lower() or "https://" in st.lower():
+                return None
+            return st
+
+        from_station = _clean_station(info.from_station)
+        to_station = _clean_station(info.to_station)
+
+        is_valid = bool(info.is_valid_ticket_or_board)
+        rejection_reason = cls._clean_scan_field(info.rejection_reason)
+        if from_station and to_station and from_station.lower() == to_station.lower():
+            is_valid = False
+            rejection_reason = rejection_reason or "Origin and destination stations cannot be the same."
+
+        return ScannedTicketInfo(
+            is_valid_ticket_or_board=is_valid,
+            rejection_reason=rejection_reason,
+            train_number=train_number,
+            train_name=cls._clean_scan_field(info.train_name),
+            pnr=pnr,
+            from_station=from_station,
+            to_station=to_station,
+            travel_date=travel_date,
+            travel_class=travel_class,
+            coach_seat=cls._clean_scan_field(info.coach_seat),
+            passenger_name=cls._clean_scan_field(info.passenger_name),
+            confidence_note=cls._clean_scan_field(info.confidence_note),
+            verified_by_railway=bool(info.verified_by_railway),
+        )
+
+    async def extract_ticket_from_image(
+        self,
+        image_bytes: bytes,
+        mime_type: str = "image/jpeg",
+    ) -> ScannedTicketInfo:
+        """Use Gemini multimodal vision to extract train/ticket fields from a ticket or station board image."""
+        prompt = (
+            "You are a strict Indian Railways document & ticket verifier. First decide whether this image is genuinely "
+            "a legible Indian Railways ticket (printed PRS ticket, IRCTC e-ticket screenshot, or SMS reservation) or a "
+            "railway station platform indicator board.\n"
+            "- Set is_valid_ticket_or_board=false and explain in rejection_reason (leaving all other fields null) if the image "
+            "is NOT an Indian Railways ticket/board (for example: random photo, selfie, ID card, bus/flight ticket, bill, meme, "
+            "or blurry/unreadable/cropped text missing train or station details).\n"
+            "- NEVER guess, infer, or invent missing fields. Extract ONLY text clearly readable in the image:\n"
+            "  train_number (exact 4 or 5 digits), train_name, pnr (exact 10 digits), from_station (railway station name/code), "
+            "to_station (railway station name/code), travel_date (YYYY-MM-DD if printed), travel_class (SL/3A/2A/1A/CC/2S), "
+            "coach_seat (e.g. 'B2 / 34'), passenger_name, and a short confidence_note.\n"
+            "- Leave any unreadable or missing field as null."
+        )
+        try:
+            image_part = types.Part.from_bytes(data=image_bytes, mime_type=mime_type)
+            response = await self._generate_with_fallback(
+                contents=[image_part, prompt],
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=ScannedTicketInfo,
+                    temperature=0.0,
+                ),
+            )
+        except LLMServiceError:
+            raise
+        except Exception as exc:
+            logger.error("Gemini ticket vision scan error: %s", exc)
+            raise LLMUpstreamError(f"Failed to scan ticket image via Gemini: {str(exc)}") from exc
+
+        parsed: Optional[ScannedTicketInfo] = None
+        if getattr(response, "parsed", None) is not None:
+            if isinstance(response.parsed, ScannedTicketInfo):
+                parsed = response.parsed
+            else:
+                parsed = ScannedTicketInfo.model_validate(response.parsed)
+        elif getattr(response, "text", None):
+            try:
+                parsed = ScannedTicketInfo.model_validate_json(response.text)
+            except Exception as exc:
+                logger.error("Failed to parse Gemini scanned ticket JSON: %s", exc)
+                raise LLMUpstreamError("Gemini returned malformed ticket extraction JSON.") from exc
+
+        if parsed is None:
+            raise LLMUpstreamError("Gemini returned an empty response while scanning ticket image.")
+
+        return self.sanitize_scanned_ticket(parsed)

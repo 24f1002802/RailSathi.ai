@@ -194,7 +194,6 @@ async function sendVoiceQuery(audioBlob, mimeType = 'audio/webm') {
   try {
     const res = await fetch('/api/assistant/voice', { method: 'POST', headers: getAuthHeaders(), body: form });
     const data = await res.json();
-    document.getElementById('vc-json-viewer').textContent = JSON.stringify(data, null, 2);
     await refreshEntitlement();
 
     if (res.status === 402 || data.code === 'SUBSCRIPTION_REQUIRED') {
@@ -255,10 +254,19 @@ function handleAssistantResponse(data, spokenInputText) {
           <div class="font-mono text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(t.departure_time || '--:--')} → ${escapeHtml(t.arrival_time || '--:--')} • ${escapeHtml(dur)}</div>
         </div>
         <div class="flex items-center gap-1.5">
+          <button type="button" class="vc-book-train-btn px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">🎫 Book</button>
           <button type="button" class="vc-ask-train-btn px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 border border-sky-500/30 font-semibold">Ask Voice</button>
           <button type="button" class="vc-open-train-btn px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 font-semibold">Full Map →</button>
         </div>
       `;
+      row.querySelector('.vc-book-train-btn').onclick = () => {
+        openTicketBookingModal({
+          train_number: t.train_number,
+          train_name: t.train_name,
+          from_station: `${b.from_station_name} (${b.from_station_code})`,
+          to_station: `${b.to_station_name} (${b.to_station_code})`,
+        });
+      };
       row.querySelector('.vc-ask-train-btn').onclick = () => {
         setAiPrompt(`${t.train_number} ${b.to_station_code} kab pahunchegi?`);
         askAiAssistant();
@@ -344,7 +352,6 @@ async function askAiAssistant() {
       body: JSON.stringify(payload),
     });
     const data = await res.json();
-    document.getElementById('vc-json-viewer').textContent = JSON.stringify(data, null, 2);
     await refreshEntitlement();
 
     if (res.status === 402 || data.code === 'SUBSCRIPTION_REQUIRED') {
@@ -418,7 +425,7 @@ function browserFallbackSpeak() {
 }
 
 // ---------------------------------------------------------------------------
-// Voice AI Action Card (Confirm Ticket Booking or Confirm Food Order by Voice)
+// Voice AI Action Card (Confirm Ticket Booking by Voice)
 // ---------------------------------------------------------------------------
 let pendingVoiceAction = null;
 
@@ -452,98 +459,318 @@ function renderVoiceActionCard(data) {
           <div><span class="text-slate-500 block">To</span><strong>${escapeHtml(d.to_station || 'Enter Destination')}</strong></div>
         </div>
         <div class="flex flex-wrap gap-2">
-          <button type="button" onclick="confirmPendingVoiceAction()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">✅ Confirm &amp; Book Ticket</button>
+          <button type="button" onclick="confirmPendingVoiceAction()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">🎫 Book on IRCTC ↗</button>
           <button type="button" onclick="openTicketBookingModal(pendingVoiceAction.data)" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-white font-semibold">✏️ Edit Details</button>
         </div>
       </div>
     `;
     return;
   }
-
-  if (data.action_type === 'order_food') {
-    const d = pendingVoiceAction.data;
-    const tickets = getBookedTickets();
-    const ticket = tickets[0] || null;
-    if (ticket) {
-      if (!d.train_number) d.train_number = ticket.trainNumber;
-      if (!d.coach_seat) d.coach_seat = ticket.coachSeat;
-      if (!d.station) d.station = ticket.toStation || ticket.fromStation;
-      d.passenger_name = ticket.passengerName;
-      d.auto_filled_pnr = ticket.pnr;
-    }
-
-    const ticketNotice = ticket
-      ? `<div class="p-2 rounded-lg bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 text-[11px]">🎫 Auto-filled from booked ticket PNR <code>${escapeHtml(ticket.pnr)}</code> (${escapeHtml(ticket.coachSeat)})</div>`
-      : `<div class="p-2 rounded-lg bg-amber-500/15 text-amber-800 dark:text-amber-200 text-[11px]">ℹ️ No booked ticket found — please review or enter your Train # &amp; Coach/Seat in Food Order.</div>`;
-
-    body.innerHTML = `
-      <div class="space-y-3 text-xs">
-        <div class="flex items-center justify-between">
-          <span class="font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">🍱 Confirm Voice Food Order</span>
-          <span class="font-mono font-bold text-emerald-700 dark:text-emerald-300">Total: ₹${d.total_price}</span>
-        </div>
-        ${ticketNotice}
-        <div class="grid grid-cols-2 gap-2 bg-slate-50 dark:bg-slate-950 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
-          <div><span class="text-slate-500 block">Item</span><strong>${escapeHtml(d.quantity)}× ${escapeHtml(d.item_name)}</strong></div>
-          <div><span class="text-slate-500 block">Station</span><strong>${escapeHtml(d.station || 'Not set')}</strong></div>
-          <div><span class="text-slate-500 block">Train #</span><strong>${escapeHtml(d.train_number || 'Not set')}</strong></div>
-          <div><span class="text-slate-500 block">Coach / Seat</span><strong>${escapeHtml(d.coach_seat || 'Not set')}</strong></div>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <button type="button" onclick="confirmPendingVoiceAction()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">✅ Confirm Food Order</button>
-          <button type="button" onclick="editVoiceFoodOrderInModal()" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-white font-semibold">✏️ Edit / Enter Seat</button>
-        </div>
-      </div>
-    `;
-  }
-}
-
-function editVoiceFoodOrderInModal() {
-  if (!pendingVoiceAction || pendingVoiceAction.type !== 'order_food') return;
-  const d = pendingVoiceAction.data;
-  foodCart = { [d.item_id || 'thali']: d.quantity || 1 };
-  openUtilityModal('food');
-  if (d.station) document.getElementById('food-station-input').value = d.station;
-  if (d.train_number) document.getElementById('food-train-input').value = d.train_number;
-  if (d.coach_seat) document.getElementById('food-coach-input').value = d.coach_seat;
 }
 
 function confirmPendingVoiceAction() {
   if (!pendingVoiceAction) return;
   if (pendingVoiceAction.type === 'book_ticket') {
     const d = pendingVoiceAction.data;
-    if (!d.from_station || !d.to_station || !d.train_number || !d.passenger_name) {
-      openTicketBookingModal(d);
-      return;
-    }
     openTicketBookingModal(d);
-    reviewBookingBeforeConfirm();
+    if (d.from_station && d.to_station && d.train_number) {
+      proceedToIrctcBooking();
+    }
     return;
   }
+}
 
-  if (pendingVoiceAction.type === 'order_food') {
-    const d = pendingVoiceAction.data;
-    if (!d.station || !d.train_number || !d.coach_seat) {
-      editVoiceFoodOrderInModal();
+// ---------------------------------------------------------------------------
+// Corner Rail.ai Voice & Live Transcribe Widget
+// ---------------------------------------------------------------------------
+let railAiListening = false;
+let railAiRec = null;
+let railAiCancelPending = false;
+let railAiMediaRecorder = null;
+let railAiRecordedChunks = [];
+
+function _setRailAiMicState(listening, statusText = null) {
+  railAiListening = listening;
+  const btn = document.getElementById('rail-ai-mic-btn');
+  const icon = document.getElementById('rail-ai-mic-icon');
+  const label = document.getElementById('rail-ai-mic-label');
+  const pill = document.getElementById('rail-ai-status-pill');
+  const wave = document.getElementById('rail-ai-waveform');
+
+  if (wave) wave.classList.toggle('wave-active', listening);
+  if (pill && statusText !== null) pill.textContent = statusText;
+  if (icon) icon.textContent = listening ? '⏹️' : '🎤';
+  if (label) label.textContent = listening ? 'Stop Listening' : 'Tap to Speak';
+  if (btn) {
+    btn.className = listening
+      ? 'flex-1 py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-rose-600/30 transition'
+      : 'flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-sky-600 hover:from-rose-500 hover:to-sky-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-rose-600/20 transition';
+  }
+}
+
+function toggleRailAiMic() {
+  if (railAiListening) {
+    stopRailAiVoice(false);
+  } else {
+    startRailAiVoice();
+  }
+}
+
+function stopRailAiVoice(cancelSubmit = false) {
+  railAiCancelPending = Boolean(cancelSubmit);
+  if (railAiRec) {
+    try {
+      if (cancelSubmit && typeof railAiRec.abort === 'function') railAiRec.abort();
+      else railAiRec.stop();
+    } catch (e) {}
+    railAiRec = null;
+  }
+  if (railAiMediaRecorder && railAiMediaRecorder.state !== 'inactive') {
+    try { railAiMediaRecorder.stop(); } catch (e) {}
+  }
+  if (cancelSubmit) {
+    const audioEl = document.getElementById('rail-ai-audio-player');
+    if (audioEl && !audioEl.paused) audioEl.pause();
+  }
+  _setRailAiMicState(false, cancelSubmit ? 'Ready' : 'Processing...');
+}
+
+function startRailAiVoice() {
+  if (railAiListening) return;
+  if (typeof currentEntitlement !== 'undefined' && currentEntitlement && currentEntitlement.plan !== 'pro' && !currentEntitlement.ai_voice_allowed) {
+    document.getElementById('rail-ai-paywall-banner')?.classList.remove('hidden');
+    _setRailAiMicState(false, 'Limit Reached');
+    if (typeof closeRailAiDrawer === 'function') closeRailAiDrawer();
+    if (typeof openSubscriptionModal === 'function') openSubscriptionModal();
+    return;
+  }
+  railAiCancelPending = false;
+
+  const audioEl = document.getElementById('rail-ai-audio-player');
+  if (audioEl && !audioEl.paused) audioEl.pause();
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
+  const transcriptEl = document.getElementById('rail-ai-live-transcript');
+  if (transcriptEl) transcriptEl.textContent = 'Listening... speak your railway question.';
+
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SpeechRec) {
+    try {
+      const rec = new SpeechRec();
+      railAiRec = rec;
+      rec.lang = APP_LANG_TO_BCP47[currentAppLang] || 'hi-IN';
+      rec.interimResults = true;
+      rec.continuous = false;
+
+      let finalTranscript = '';
+      let latestInterim = '';
+
+      rec.onstart = () => {
+        _setRailAiMicState(true, 'Listening live...');
+      };
+
+      rec.onresult = (event) => {
+        let interim = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const txt = event.results[i][0]?.transcript || '';
+          if (event.results[i].isFinal) finalTranscript += `${txt} `;
+          else interim += txt;
+        }
+        latestInterim = interim;
+        const combined = `${finalTranscript}${interim}`.trim();
+        if (transcriptEl && combined) {
+          transcriptEl.textContent = combined;
+        }
+      };
+
+      rec.onerror = (event) => {
+        railAiRec = null;
+        if (event.error === 'not-allowed' || event.error === 'audio-capture') {
+          _setRailAiMicState(false, 'Microphone unavailable');
+          if (transcriptEl) transcriptEl.textContent = 'Allow microphone access and tap "Tap to Speak".';
+          return;
+        }
+        if (event.error === 'network' || event.error === 'service-not-allowed') {
+          _startRailAiMediaFallback();
+          return;
+        }
+        _setRailAiMicState(false, 'Ready');
+      };
+
+      rec.onend = () => {
+        railAiRec = null;
+        const textToSubmit = `${finalTranscript}${latestInterim}`.trim();
+        if (railAiCancelPending) {
+          _setRailAiMicState(false, 'Ready');
+          return;
+        }
+        if (textToSubmit) {
+          if (transcriptEl) transcriptEl.textContent = textToSubmit;
+          submitRailAiTranscript(textToSubmit);
+        } else {
+          _setRailAiMicState(false, 'No speech heard');
+        }
+      };
+
+      rec.start();
+      return;
+    } catch (e) {
+      railAiRec = null;
+    }
+  }
+
+  _startRailAiMediaFallback();
+}
+
+async function _startRailAiMediaFallback() {
+  const transcriptEl = document.getElementById('rail-ai-live-transcript');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    _setRailAiMicState(false, 'Mic unsupported');
+    if (transcriptEl) transcriptEl.textContent = 'Microphone recording is not supported in this browser.';
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    railAiRecordedChunks = [];
+    railAiMediaRecorder = new MediaRecorder(stream);
+    railAiMediaRecorder.ondataavailable = (e) => {
+      if (e.data.size > 0) railAiRecordedChunks.push(e.data);
+    };
+    railAiMediaRecorder.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      if (railAiCancelPending) {
+        _setRailAiMicState(false, 'Ready');
+        return;
+      }
+      const rawMime = railAiMediaRecorder.mimeType || 'audio/webm';
+      const baseMime = rawMime.split(';')[0].trim().toLowerCase() || 'audio/webm';
+      const blob = new Blob(railAiRecordedChunks, { type: baseMime });
+      if (blob.size > 0) {
+        await sendRailAiVoiceAudio(blob, baseMime);
+      } else {
+        _setRailAiMicState(false, 'No audio captured');
+      }
+    };
+    railAiMediaRecorder.start();
+    _setRailAiMicState(true, 'Recording...');
+    if (transcriptEl) transcriptEl.textContent = 'Listening... tap "Stop Listening" when done.';
+  } catch (err) {
+    _setRailAiMicState(false, 'Mic permission needed');
+    if (transcriptEl) transcriptEl.textContent = 'Allow microphone permission and tap "Tap to Speak".';
+  }
+}
+
+function _renderRailAiReply(data) {
+  const replyBox = document.getElementById('rail-ai-reply-box');
+  const replyText = document.getElementById('rail-ai-reply-text');
+  const audioEl = document.getElementById('rail-ai-audio-player');
+  const wave = document.getElementById('rail-ai-waveform');
+  const pill = document.getElementById('rail-ai-status-pill');
+
+  if (data.session_id) activeSessionId = data.session_id;
+  if (replyBox) replyBox.classList.remove('hidden');
+  if (replyText) replyText.textContent = data.reply_text || '';
+  currentSpokenText = data.reply_text || '';
+
+  if (audioEl && data.tts_status === 'success' && data.audio_base64) {
+    audioEl.classList.remove('hidden');
+    audioEl.src = `data:audio/${data.audio_format || 'wav'};base64,${data.audio_base64}`;
+    audioEl.onplay = () => {
+      if (wave) wave.classList.add('wave-active');
+      if (pill) pill.textContent = 'Speaking...';
+    };
+    audioEl.onended = () => {
+      if (wave) wave.classList.remove('wave-active');
+      if (pill) pill.textContent = 'Ready';
+    };
+    audioEl.play().catch(() => {});
+  } else if (audioEl) {
+    audioEl.removeAttribute('src');
+    audioEl.classList.add('hidden');
+    if (pill) pill.textContent = 'Ready';
+    if (data.reply_text && typeof browserFallbackSpeak === 'function') {
+      browserFallbackSpeak();
+    }
+  }
+}
+
+async function submitRailAiTranscript(spokenText) {
+  _setRailAiMicState(false, 'Thinking...');
+  const replyBox = document.getElementById('rail-ai-reply-box');
+  const replyText = document.getElementById('rail-ai-reply-text');
+  try {
+    const payload = {
+      text: spokenText,
+      include_audio: true,
+      speaker: document.getElementById('sarvam-speaker')?.value || 'priya',
+      pace: parseFloat(document.getElementById('pace-slider')?.value || '1.0'),
+    };
+    if (activeSessionId) payload.session_id = activeSessionId;
+    const langOverride = document.getElementById('sarvam-lang')?.value || '';
+    if (langOverride) payload.language_override = langOverride;
+
+    const res = await fetch('/api/assistant/query', {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    await refreshEntitlement();
+    if (res.status === 402 || data.code === 'SUBSCRIPTION_REQUIRED') {
+      document.getElementById('rail-ai-paywall-banner')?.classList.remove('hidden');
+      _setRailAiMicState(false, 'Limit Reached');
+      if (typeof openSubscriptionModal === 'function') openSubscriptionModal();
       return;
     }
-    const orderId = 'RSF-' + Math.floor(100000 + Math.random() * 900000);
-    try {
-      const existing = JSON.parse(localStorage.getItem(FOOD_ORDERS_KEY) || '[]');
-      existing.unshift({
-        orderId,
-        station: d.station,
-        trainNo: d.train_number,
-        coachSeat: d.coach_seat,
-        items: [`${d.quantity}x ${d.item_name}`],
-        total: d.total_price,
-        createdAt: new Date().toISOString(),
-      });
-      localStorage.setItem(FOOD_ORDERS_KEY, JSON.stringify(existing.slice(0, 10)));
-    } catch (e) {}
+    if (!res.ok) {
+      if (replyBox) replyBox.classList.remove('hidden');
+      if (replyText) replyText.textContent = data.error || 'Could not process voice command.';
+      _setRailAiMicState(false, 'Ready');
+      return;
+    }
+    _renderRailAiReply(data);
+  } catch (err) {
+    if (replyBox) replyBox.classList.remove('hidden');
+    if (replyText) replyText.textContent = `Network error: ${err.message}`;
+    _setRailAiMicState(false, 'Ready');
+  }
+}
 
-    const body = document.getElementById('vc-action-body');
-    body.innerHTML = `<div class="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-xs text-emerald-800 dark:text-emerald-200">✅ Voice Food Order <strong>${escapeHtml(orderId)}</strong> confirmed for <strong>${escapeHtml(d.station)}</strong> (Train ${escapeHtml(d.train_number)}, ${escapeHtml(d.coach_seat)}) • ₹${d.total_price}.</div>`;
-    pendingVoiceAction = null;
+async function sendRailAiVoiceAudio(audioBlob, mimeType = 'audio/webm') {
+  _setRailAiMicState(false, 'Transcribing...');
+  const transcriptEl = document.getElementById('rail-ai-live-transcript');
+  const replyBox = document.getElementById('rail-ai-reply-box');
+  const replyText = document.getElementById('rail-ai-reply-text');
+
+  const extMap = { 'audio/webm': 'webm', 'video/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'mp4', 'audio/wav': 'wav', 'audio/mpeg': 'mp3' };
+  const form = new FormData();
+  form.append('file', audioBlob, `rail_ai.${extMap[mimeType] || 'webm'}`);
+  form.append('include_audio', 'true');
+  form.append('speaker', document.getElementById('sarvam-speaker')?.value || 'priya');
+  form.append('pace', document.getElementById('pace-slider')?.value || '1.0');
+  if (activeSessionId) form.append('session_id', activeSessionId);
+
+  try {
+    const res = await fetch('/api/assistant/voice', { method: 'POST', headers: getAuthHeaders(), body: form });
+    const data = await res.json();
+    await refreshEntitlement();
+    if (res.status === 402 || data.code === 'SUBSCRIPTION_REQUIRED') {
+      document.getElementById('rail-ai-paywall-banner')?.classList.remove('hidden');
+      _setRailAiMicState(false, 'Limit Reached');
+      if (typeof openSubscriptionModal === 'function') openSubscriptionModal();
+      return;
+    }
+    if (!res.ok) {
+      if (replyBox) replyBox.classList.remove('hidden');
+      if (replyText) replyText.textContent = data.error || 'Voice transcription failed.';
+      _setRailAiMicState(false, 'Ready');
+      return;
+    }
+    if (transcriptEl && data.user_text) transcriptEl.textContent = data.user_text;
+    _renderRailAiReply(data);
+  } catch (err) {
+    if (replyBox) replyBox.classList.remove('hidden');
+    if (replyText) replyText.textContent = `Network error: ${err.message}`;
+    _setRailAiMicState(false, 'Ready');
   }
 }

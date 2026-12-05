@@ -42,19 +42,21 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/styles.css">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261206j">
 
   <!-- Modular Frontend JavaScript Files -->
-  <script defer src="/static/js/state.js"></script>
-  <script defer src="/static/js/theme.js"></script>
-  <script defer src="/static/js/auth.js"></script>
-  <script defer src="/static/js/autocomplete.js"></script>
-  <script defer src="/static/js/map.js"></script>
-  <script defer src="/static/js/booking.js"></script>
-  <script defer src="/static/js/train-view.js"></script>
-  <script defer src="/static/js/voice-chat.js"></script>
-  <script defer src="/static/js/utilities.js"></script>
-  <script defer src="/static/js/app.js"></script>
+  <script defer src="/static/js/state.js?v=20261206j"></script>
+  <script defer src="/static/js/theme.js?v=20261206j"></script>
+  <script defer src="/static/js/auth.js?v=20261206j"></script>
+  <script defer src="/static/js/autocomplete.js?v=20261206j"></script>
+  <script defer src="/static/js/map.js?v=20261206j"></script>
+  <script defer src="/static/js/booking.js?v=20261206j"></script>
+  <script defer src="/static/js/train-view.js?v=20261206j"></script>
+  <script defer src="/static/js/voice-chat.js?v=20261206j"></script>
+  <script defer src="/static/js/utilities.js?v=20261206j"></script>
+  <script defer src="/static/js/smart-features.js?v=20261206k"></script>
+  <script defer src="/static/js/app.js?v=20261206j"></script>
 </head>
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col overflow-x-hidden selection:bg-sky-500 selection:text-white transition-colors duration-200">
 
@@ -72,8 +74,8 @@
       <!-- Active Section Indicator (Syncs Automatically with Selected Bottom Icon) -->
       <div id="top-active-view" aria-live="polite"
         class="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full border text-xs font-bold transition min-w-0 max-w-[46vw] sm:max-w-xs bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30">
-        <span id="top-active-icon" data-view-icon="search" class="inline-flex items-center shrink-0"></span>
-        <span id="top-active-label" class="truncate">Search</span>
+        <span id="top-active-icon" data-view-icon="home" class="inline-flex items-center shrink-0"></span>
+        <span id="top-active-label" class="truncate">Home</span>
       </div>
 
       <!-- Upper Corner: Pro Plan & Optional Login Only -->
@@ -84,9 +86,10 @@
         </button>
 
         <button type="button" id="top-auth-btn" onclick="openAuthOrAccountModal()" aria-label="Sign In or Manage Account"
-          class="px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-700 dark:text-slate-200 font-semibold flex items-center gap-1.5 transition shadow-sm whitespace-nowrap">
-          <span id="top-auth-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="top-auth-label">Sign In</span>
+          class="px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-700 dark:text-slate-200 font-semibold flex items-center gap-1.5 transition shadow-sm whitespace-nowrap max-w-[44vw] sm:max-w-xs">
+          <span id="top-auth-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+          <span id="top-auth-label" class="truncate">Sign In</span>
+          <span id="top-auth-pro-badge" class="hidden shrink-0 px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 text-[9px] font-black uppercase tracking-wider">PRO</span>
         </button>
       </div>
     </div>
@@ -95,55 +98,168 @@
   <!-- Main Workspace -->
   <main class="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-7 pb-28 sm:pb-24 flex-1">
 
+    <!-- Hidden File Input for Ticket / Board Vision Scan -->
+    <input type="file" id="ticket-scan-file-input" accept="image/*" capture="environment" class="hidden" onchange="handleTicketScanUpload(this)">
+
+    <!-- Low-Network / Tunnel Offline Fallback Banner -->
+    <div id="offline-network-banner" class="hidden mb-4 px-4 py-2.5 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+      <span>📶 <strong>Offline / Tunnel Mode:</strong> Showing cached schedules &amp; offline estimated position.</span>
+      <span id="offline-network-sub" class="font-mono text-[11px]">Cached Ready</span>
+    </div>
+
     <!-- =================================================================== -->
-    <!-- PAGE 1: HOME SEARCH HUB                                             -->
+    <!-- PAGE 1: HOME (VOICE FEATURE + UNIFIED TRAIN SEARCH ONLY)            -->
     <!-- =================================================================== -->
     <section id="page-home" class="space-y-6">
 
-      <!-- AI Voice Chatbot + Support Quick Banner -->
-      <div class="bg-gradient-to-r from-indigo-50 via-white to-sky-50 dark:from-indigo-950/80 dark:via-slate-900 dark:to-sky-950/80 border border-sky-200 dark:border-sky-500/40 rounded-2xl p-6 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
-        <div class="space-y-2 max-w-2xl">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-[11px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">
-              <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
-              <span>AI Voice Chatbot • 11 Indian Languages &amp; Hinglish</span>
-            </span>
-            <span id="home-ai-plan-pill" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-              3 Free Trial Queries • Pro ₹149/mo
-            </span>
+      <!-- Voice Feature Hero (Modern & Minimal Multilingual Card) -->
+      <div class="relative overflow-hidden bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-xl shadow-slate-900/5 dark:shadow-black/30 space-y-5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div class="space-y-2.5 max-w-2xl">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                <span>Voice AI · 11 Indian Languages + Hinglish</span>
+              </span>
+              <button type="button" id="home-ai-plan-pill" onclick="openSubscriptionModal()"
+                class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/25 transition">
+                3 Free AI Trial Left · Pro ₹149/mo
+              </button>
+            </div>
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              Speak in Your Language, Track Every Train
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+              Instant live status, station ETA, routes &amp; IRCTC ticket actions by voice.
+              <span id="home-voice-sample-hint" class="block mt-1 font-medium text-sky-700 dark:text-sky-300">Try saying: "Where is train 15103?"</span>
+            </p>
           </div>
-          <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">Ask RailSaathi Anything Using Your Voice</h1>
-          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-            Search trains by date, track live GPS location, order food, find hotels/hospitals near stations, or escalate railway issues instantly.
-          </p>
-          <div class="flex flex-wrap gap-1.5 pt-1 text-[11px]">
-            <button type="button" onclick="launchVoiceWithPrompt('15103 kahan hai?')" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900/90 hover:bg-slate-100 dark:hover:bg-slate-800 text-sky-700 dark:text-sky-300 border border-slate-200 dark:border-slate-700 transition">"15103 kahan hai?"</button>
-            <button type="button" onclick="launchVoiceWithPrompt('Malwa Express Bhopal kab aayegi?')" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900/90 hover:bg-slate-100 dark:hover:bg-slate-800 text-amber-700 dark:text-amber-300 border border-slate-200 dark:border-slate-700 transition">"Malwa Express Bhopal kab aayegi?"</button>
-            <button type="button" onclick="launchVoiceWithPrompt('Gorakhpur se Banaras kaunsi train hai?')" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900/90 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-700 dark:text-emerald-300 border border-slate-200 dark:border-slate-700 transition">"Gorakhpur se Banaras kaunsi train hai?"</button>
+
+          <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
+            <button type="button" onclick="openVoiceAndStartMic()"
+              class="flex-1 sm:flex-none px-5 py-3 rounded-full bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-sky-600/25 transition active:scale-95">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                <line x1="12" y1="19" x2="12" y2="22"/>
+              </svg>
+              <span>Speak Command</span>
+            </button>
+            <button type="button" onclick="navigateTo('voice-chat')"
+              class="flex-1 sm:flex-none px-4 py-3 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition">
+              <span>Voice Workspace</span>
+              <span aria-hidden="true">→</span>
+            </button>
           </div>
         </div>
-        <div class="flex flex-col sm:flex-row md:flex-col gap-2.5 w-full md:w-auto shrink-0">
-          <button type="button" onclick="navigateTo('voice-chat')"
-            class="px-5 py-3 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-sky-600/25 transition">
-            <span>🎙️</span><span>Open AI Voice Chatbot</span>
-          </button>
-          <button type="button" onclick="openVoiceAndStartMic()"
-            class="px-5 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-200 border border-rose-500/40 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition">
-            <span>🎤</span><span>Speak Voice Command Now</span>
+
+        <!-- Supported Languages Quick Switcher (All 11 Indian Languages + Hinglish + English) -->
+        <div id="home-voice-lang-strip" class="pt-3 border-t border-slate-200/70 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center gap-2">
+          <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">Supported Languages:</span>
+          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Choose voice assistant language">
+            <button type="button" data-home-lang="en" onclick="setAppLanguage('en')" class="px-2.5 py-1 rounded-full text-[11px] font-medium transition">English</button>
+            <button type="button" data-home-lang="hi" onclick="setAppLanguage('hi')" class="px-2.5 py-1 rounded-full text-[11px] font-medium transition">हिन्दी · Hindi</button>
+            <button type="button" data-home-lang="hinglish" onclick="setAppLanguage('hinglish')" class="px-2.5 py-1 rounded-full text-[11px] font-medium transition">Hinglish</button>
+            <button type="button" data-home-lang="bn" onclick="setAppLanguage('bn')" class="px-2.5 py-1 rounded-full text-[11px] font-medium transition">বাংলা · Bengali</button>
+            <button type="button" data-home-lang="ta" onclick="setAppLanguage('ta')" class="px-2.5 py-1 rounded-full text-[11px] font-medium transition">தமிழ் · Tamil</button>
+            <button type="button" data-home-lang="te" onclick="setAppLanguage('te')" class="px-2.5 py-1 rounded-full text-[11px] font-medium transition">తెలుగు · Telugu</button>
+            <button type="button" data-home-lang="mr" onclick="setAppLanguage('mr')" class="px-2.5 py-1 rounded-full text-[11px] font-medium transition">मराठी · Marathi</button>
+            <button type="button" data-home-lang="gu" onclick="setAppLanguage('gu')" class="px-2.5 py-1 rounded-full text-[11px] font-medium transition">ગુજરાતી · Gujarati</button>
+            <button type="button" data-home-lang="kn" onclick="setAppLanguage('kn')" class="px-2.5 py-1 rounded-full text-[11px] font-medium transition">ಕನ್ನಡ · Kannada</button>
+            <button type="button" data-home-lang="ml" onclick="setAppLanguage('ml')" class="px-2.5 py-1 rounded-full text-[11px] font-medium transition">മലയാളം · Malayalam</button>
+            <button type="button" data-home-lang="pa" onclick="setAppLanguage('pa')" class="px-2.5 py-1 rounded-full text-[11px] font-medium transition">ਪੰਜਾਬੀ · Punjabi</button>
+            <button type="button" data-home-lang="od" onclick="setAppLanguage('od')" class="px-2.5 py-1 rounded-full text-[11px] font-medium transition">ଓଡ଼ିଆ · Odia</button>
+          </div>
+        </div>
+
+        <!-- Pro Voice Feature Inside Language Hero: 3 AM Wake-Up Alarm -->
+        <div class="pt-3 border-t border-slate-200/70 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-8 h-8 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center text-sm shrink-0">⏰</span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs font-bold text-slate-900 dark:text-white">3 AM "Wake Me Before My Station" Alarm</span>
+                <span class="px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 text-[9px] font-extrabold uppercase tracking-wider">PRO</span>
+              </div>
+              <div id="home-wake-alarm-sub" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">GPS + ETA voice chime in your chosen language</div>
+            </div>
+          </div>
+          <button type="button" id="home-wake-alarm-btn" onclick="openWakeAlarmModal()"
+            class="px-4 py-2 rounded-full bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 border border-rose-500/30 font-bold text-xs flex items-center justify-center gap-1.5 shrink-0 transition">
+            <span>Set Wake Alarm</span>
+            <span aria-hidden="true">→</span>
           </button>
         </div>
       </div>
 
-      <!-- All Search Options Grid -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Two Separate Search Cards: Spot Train & Trains Between Stations -->
+      <div id="home-search-cards" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
-        <!-- Option 1: Trains Between Stations (with Date Filter) -->
-        <div class="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-lg flex flex-col justify-between space-y-5">
+        <!-- Card 1: Spot Train by Name or Number + Target Station + Date -->
+        <div id="card-spot-train" class="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col justify-between space-y-5">
           <div class="space-y-4">
             <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <div>
-                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Option 1 • Free</span>
-                <h2 class="text-base font-bold text-slate-900 dark:text-white">🛤️ Trains Between Stations</h2>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">Free Live Tracking</span>
+                <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">📍 Spot Train + Live GPS</h2>
+              </div>
+              <span class="text-[11px] text-slate-500">Train + Station</span>
+            </div>
+
+            <!-- Train Autocomplete -->
+            <div class="relative" id="wrap-spot-train">
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Train Name or Number</label>
+              <div class="relative flex items-center">
+                <span class="absolute left-3 text-sky-500 text-xs pointer-events-none">🚆</span>
+                <input type="text" id="dash-train-input" autocomplete="off"
+                  placeholder="e.g. Malwa, Rajdhani, or 15103"
+                  class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl pl-8 pr-8 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                <button type="button" id="dash-train-clear" onclick="acControllers.train.clear()" class="hidden absolute right-2.5 text-slate-400 hover:text-slate-700 dark:hover:text-white text-xs px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800">✕</button>
+              </div>
+              <div id="dash-train-dropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-40 max-h-60 overflow-y-auto thin-scroll divide-y divide-slate-100 dark:divide-slate-800/80"></div>
+            </div>
+
+            <!-- Target Station Autocomplete -->
+            <div class="relative" id="wrap-target-station">
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Target / Boarding Station <span class="text-slate-400">(Optional)</span></label>
+              <div class="relative flex items-center">
+                <span class="absolute left-3 text-indigo-500 text-xs pointer-events-none">🎯</span>
+                <input type="text" id="dash-station-input" autocomplete="off"
+                  placeholder="Search station for ETA &amp; platform"
+                  class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl pl-8 pr-8 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <button type="button" id="dash-station-clear" onclick="acControllers.targetStation.clear()" class="hidden absolute right-2.5 text-slate-400 hover:text-slate-700 dark:hover:text-white text-xs px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800">✕</button>
+              </div>
+              <div id="dash-station-dropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-40 max-h-60 overflow-y-auto thin-scroll divide-y divide-slate-100 dark:divide-slate-800/80"></div>
+            </div>
+
+            <!-- Date Filter on Train Search -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Journey Date <span class="text-slate-400">(Optional)</span></label>
+                <div class="flex items-center gap-1 text-[10px]">
+                  <button type="button" onclick="setSpotTrainDate('')" class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-semibold">All</button>
+                  <button type="button" onclick="setSpotTrainDate('today')" class="px-2 py-0.5 rounded bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 font-semibold">Today</button>
+                </div>
+              </div>
+              <input type="date" id="dash-spot-date"
+                class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+            </div>
+          </div>
+
+          <button type="button" onclick="spotTrainDashboard()" id="dash-spot-btn"
+            class="w-full py-3 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-semibold text-sm flex items-center justify-center space-x-2 shadow-lg shadow-sky-600/20 transition">
+            <span id="dash-spot-spinner" class="hidden animate-spin">◌</span>
+            <span id="dash-spot-label">View Live Map, Route &amp; Book →</span>
+          </button>
+        </div>
+
+        <!-- Card 2: Trains Between Stations (with Date Filter) -->
+        <div id="card-between-trains" class="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col justify-between space-y-5">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Free Route Search</span>
+                <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">🛤️ Trains Between Stations</h2>
               </div>
               <span class="text-[11px] text-slate-500">Station + Date</span>
             </div>
@@ -200,112 +316,50 @@
           <button type="button" onclick="searchBetweenStationsDashboard()" id="dash-between-btn"
             class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-sm flex items-center justify-center space-x-2 shadow-lg shadow-emerald-600/20 transition">
             <span id="dash-between-spinner" class="hidden animate-spin">◌</span>
-            <span id="dash-between-label">Find Complete Train List →</span>
+            <span id="dash-between-label">Find Trains &amp; Book →</span>
           </button>
         </div>
 
-        <!-- Option 2: Spot Train by Name or Number (with Date Filter) -->
-        <div class="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-lg flex flex-col justify-between space-y-5">
-          <div class="space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-              <div>
-                <span class="text-[11px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">Option 2 • Free</span>
-                <h2 class="text-base font-bold text-slate-900 dark:text-white">📍 Spot Your Train + GPS</h2>
-              </div>
-              <span class="text-[11px] text-slate-500">Train + Station</span>
-            </div>
+      </div>
 
-            <!-- Train Autocomplete -->
-            <div class="relative" id="wrap-spot-train">
-              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Train Name or Number</label>
-              <div class="relative flex items-center">
-                <span class="absolute left-3 text-sky-500 text-xs pointer-events-none">🚆</span>
-                <input type="text" id="dash-train-input" autocomplete="off"
-                  placeholder="e.g. Malwa, Rajdhani, or 15103"
-                  class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl pl-8 pr-8 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500">
-                <button type="button" id="dash-train-clear" onclick="acControllers.train.clear()" class="hidden absolute right-2.5 text-slate-400 hover:text-slate-700 dark:hover:text-white text-xs px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800">✕</button>
-              </div>
-              <div id="dash-train-dropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-40 max-h-60 overflow-y-auto thin-scroll divide-y divide-slate-100 dark:divide-slate-800/80"></div>
-            </div>
-
-            <!-- Target Station Autocomplete -->
-            <div class="relative" id="wrap-target-station">
-              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Target / Boarding Station <span class="text-slate-400">(Optional)</span></label>
-              <div class="relative flex items-center">
-                <span class="absolute left-3 text-indigo-500 text-xs pointer-events-none">🎯</span>
-                <input type="text" id="dash-station-input" autocomplete="off"
-                  placeholder="Search station for ETA &amp; platform"
-                  class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl pl-8 pr-8 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <button type="button" id="dash-station-clear" onclick="acControllers.targetStation.clear()" class="hidden absolute right-2.5 text-slate-400 hover:text-slate-700 dark:hover:text-white text-xs px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800">✕</button>
-              </div>
-              <div id="dash-station-dropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-40 max-h-60 overflow-y-auto thin-scroll divide-y divide-slate-100 dark:divide-slate-800/80"></div>
-            </div>
-
-            <!-- Date Filter on Train Search -->
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between">
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Filter Train Search by Date <span class="text-slate-400">(Optional)</span></label>
-                <div class="flex items-center gap-1 text-[10px]">
-                  <button type="button" onclick="setSpotTrainDate('')" class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-semibold">All</button>
-                  <button type="button" onclick="setSpotTrainDate('today')" class="px-2 py-0.5 rounded bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 font-semibold">Today</button>
-                </div>
-              </div>
-              <input type="date" id="dash-spot-date"
-                class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500">
-            </div>
+      <!-- Last 5 Search Train History (Right Before Quick Travel Services) -->
+      <div id="home-recent-trains-section" class="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-sm">🕒</span>
+            <h3 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">Last 5 Search Train History</h3>
           </div>
-
-          <button type="button" onclick="spotTrainDashboard()" id="dash-spot-btn"
-            class="w-full py-3 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-semibold text-sm flex items-center justify-center space-x-2 shadow-lg shadow-sky-600/20 transition">
-            <span id="dash-spot-spinner" class="hidden animate-spin">◌</span>
-            <span id="dash-spot-label">View Live Map &amp; Route →</span>
+          <button type="button" id="home-recent-clear-btn" onclick="clearRecentHistory()"
+            class="hidden px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-semibold transition">
+            Clear
           </button>
         </div>
+        <div id="home-recent-trains-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs"></div>
+      </div>
 
-        <!-- Option 3: Direct Train # + Offline Simulations -->
-        <div class="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-lg flex flex-col justify-between space-y-5">
-          <div class="space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-              <div>
-                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Option 3 • Free</span>
-                <h2 class="text-base font-bold text-slate-900 dark:text-white">🔢 Quick Train # &amp; Demo</h2>
-              </div>
-              <span class="text-[11px] text-slate-500">Direct / Offline</span>
-            </div>
-
-            <div>
-              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">4 or 5-Digit Train Number</label>
-              <input type="text" id="train-input" maxlength="5" placeholder="e.g. 15103" value="15103"
-                class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2 text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500 tracking-wider">
-            </div>
-
-            <div class="relative" id="wrap-direct-station">
-              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Station (Search by Name or Code)</label>
-              <div class="relative flex items-center">
-                <input type="text" id="station-input" autocomplete="off" placeholder="e.g. BNRS, BPL, Mathura" value="BNRS"
-                  class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl pl-3.5 pr-8 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500">
-                <button type="button" id="direct-station-clear" onclick="acControllers.directStation.clear()" class="hidden absolute right-2.5 text-slate-400 hover:text-slate-700 dark:hover:text-white text-xs px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800">✕</button>
-              </div>
-              <div id="direct-station-dropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-40 max-h-60 overflow-y-auto thin-scroll divide-y divide-slate-100 dark:divide-slate-800/80"></div>
-            </div>
-
-            <button type="button" onclick="fetchTrainData()" id="fetch-btn"
-              class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-sm transition shadow-lg shadow-sky-600/20">
-              Track Train # →
-            </button>
+      <!-- Front Page Quick Travel Services: Hotel & Share/Post -->
+      <div id="home-quick-services" class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+        <button type="button" id="home-util-hotel-btn" onclick="openUtilityModal('hotel')"
+          class="text-left p-4 rounded-2xl bg-white dark:bg-slate-900/90 hover:border-sky-500 border border-slate-200 dark:border-slate-800 shadow-lg flex items-center gap-3.5 transition group">
+          <div class="w-11 h-11 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+            <span data-view-icon="hotel" class="inline-flex items-center"></span>
           </div>
-
-          <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
-            <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">🧪 Preview Simulated GPS &amp; Telemetry:</span>
-            <div class="grid grid-cols-2 gap-1.5 text-[11px]">
-              <button type="button" onclick="loadScenario('on-time')" class="px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 text-left transition">🟢 On-Time (12919)</button>
-              <button type="button" onclick="loadScenario('delayed')" class="px-2.5 py-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 text-left transition">🟡 Delayed (12952)</button>
-              <button type="button" onclick="loadScenario('stale')" class="px-2.5 py-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-500/20 text-left transition">🔴 Stale (12002)</button>
-              <button type="button" onclick="loadScenario('estimated')" class="px-2.5 py-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20 text-left transition">🔵 Estimated (22436)</button>
-            </div>
+          <div class="min-w-0">
+            <div class="text-sm font-extrabold text-slate-900 dark:text-white truncate">Hotel</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Stays near station</div>
           </div>
-        </div>
+        </button>
 
+        <button type="button" id="home-util-share-btn" onclick="openShareComplaintModal('journey_share')"
+          class="text-left p-4 rounded-2xl bg-white dark:bg-slate-900/90 hover:border-emerald-500 border border-slate-200 dark:border-slate-800 shadow-lg flex items-center gap-3.5 transition group">
+          <div class="w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+            <span data-view-icon="share" class="inline-flex items-center"></span>
+          </div>
+          <div class="min-w-0">
+            <div class="text-sm font-extrabold text-slate-900 dark:text-white truncate">Share / Post</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Live status &amp; complaint</div>
+          </div>
+        </button>
       </div>
     </section>
 
@@ -389,7 +443,7 @@
             class="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 border border-sky-500/30 font-semibold transition">
             🔊 Speak Status
           </button>
-          <button type="button" onclick="openTicketBookingModal()"
+          <button type="button" onclick="bookCurrentSearchedTrain()"
             class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition">
             🎫 Book Ticket
           </button>
@@ -425,6 +479,8 @@
         <div class="bg-white/80 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800/80 rounded-xl p-4">
           <p id="td-voice-summary" class="text-sm sm:text-base text-slate-800 dark:text-slate-200 leading-relaxed">-</p>
         </div>
+
+        <div id="td-offline-banner" class="hidden px-3.5 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-xs text-amber-900 dark:text-amber-200"></div>
 
         <div id="td-jp-box" class="hidden bg-white/80 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800/80 rounded-xl p-4 space-y-2.5">
           <div class="flex items-center justify-between text-xs">
@@ -490,6 +546,59 @@
                 <span id="td-target-stops" class="text-base font-bold text-amber-600 dark:text-amber-400 font-mono">-</span>
               </div>
             </div>
+            <div class="pt-1 flex flex-wrap items-center justify-between gap-2">
+              <button type="button" id="td-wake-alarm-btn" onclick="toggleCurrentTrainWakeAlarm()"
+                class="flex-1 py-2 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-200 border border-rose-500/30 text-xs font-bold transition">
+                ⏰ Set 15m / 10km Wake-Up Alarm
+              </button>
+              <button type="button" onclick="openWakeAlarmModal()"
+                class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold">
+                Alarms
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Crowd-Sourced Coach Comfort Pulse -->
+          <div id="td-coach-pulse-card" class="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-lg space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">👥 Live Coach Comfort Pulse</span>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">Crowd, AC &amp; Water Status</h3>
+              </div>
+              <select id="pulse-coach-select" class="bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs font-mono font-bold text-slate-900 dark:text-white">
+                <option value="B1">B1 (3A)</option>
+                <option value="B2" selected>B2 (3A)</option>
+                <option value="B3">B3 (3A)</option>
+                <option value="A1">A1 (2A)</option>
+                <option value="S1">S1 (SL)</option>
+                <option value="S2">S2 (SL)</option>
+                <option value="S4">S4 (SL)</option>
+                <option value="GEN">GEN</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 text-[11px]" id="pulse-crowd-btns">
+              <button type="button" onclick="submitCoachPulseQuick('low')" class="py-1.5 px-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-semibold transition">🟢 Low Crowd</button>
+              <button type="button" onclick="submitCoachPulseQuick('medium')" class="py-1.5 px-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-semibold transition">🟡 Medium</button>
+              <button type="button" onclick="submitCoachPulseQuick('packed')" class="py-1.5 px-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 border border-rose-500/30 font-semibold transition">🔴 Packed</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-[11px]">
+              <label class="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
+                <span>AC:</span>
+                <select id="pulse-ac-select" class="bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md px-1.5 py-0.5 text-slate-900 dark:text-white">
+                  <option value="ok">❄️ OK</option>
+                  <option value="issue">🔥 Issue</option>
+                  <option value="na">Non-AC</option>
+                </select>
+              </label>
+              <label class="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
+                <span>Water:</span>
+                <select id="pulse-water-select" class="bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md px-1.5 py-0.5 text-slate-900 dark:text-white">
+                  <option value="ok">💧 OK</option>
+                  <option value="empty">🚫 Empty</option>
+                </select>
+              </label>
+            </div>
+            <div id="td-coach-pulse-list" class="space-y-1.5 text-xs"></div>
           </div>
 
           <div class="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
@@ -628,12 +737,11 @@
             </div>
 
             <div>
-              <span class="text-[11px] text-slate-500 font-medium block mb-1.5">Try voice commands (tracking, booking &amp; food order):</span>
+              <span class="text-[11px] text-slate-500 font-medium block mb-1.5">Try voice commands (tracking &amp; booking):</span>
               <div class="flex flex-wrap gap-1.5 text-[11px]">
                 <button type="button" onclick="setAiPrompt('15103 kahan hai?'); askAiAssistant();" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sky-700 dark:text-sky-300 border border-slate-200 dark:border-slate-700 transition">15103 kahan hai?</button>
                 <button type="button" onclick="setAiPrompt('Banaras kab pahunchegi?'); askAiAssistant();" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-indigo-700 dark:text-indigo-300 border border-slate-200 dark:border-slate-700 transition">↳ Banaras kab pahunchegi?</button>
                 <button type="button" onclick="setAiPrompt('Book ticket for 15103 from Gorakhpur to Banaras in 3A'); askAiAssistant();" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 transition">🎫 Voice Book Ticket</button>
-                <button type="button" onclick="setAiPrompt('Order 2 Veg Thali on 15103 at Banaras'); askAiAssistant();" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 transition">🍱 Voice Order Food</button>
                 <button type="button" onclick="setAiPrompt('Gorakhpur se Banaras kaunsi train hai?'); askAiAssistant();" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sky-700 dark:text-sky-300 border border-slate-200 dark:border-slate-700 transition">Gorakhpur → Banaras</button>
               </div>
             </div>
@@ -746,7 +854,7 @@
             </div>
           </div>
 
-          <!-- Voice AI Action Card (Ticket Booking / Food Order Confirmation) -->
+          <!-- Voice AI Action Card (Ticket Booking Confirmation) -->
           <div id="vc-action-card" class="hidden bg-white dark:bg-slate-900/90 border-2 border-emerald-300 dark:border-emerald-500/40 rounded-2xl p-5 shadow-xl">
             <div id="vc-action-body"></div>
           </div>
@@ -817,7 +925,13 @@
                 </div>
                 <p id="vc-location-desc" class="text-xs text-sky-700 dark:text-sky-400 font-medium mt-1">-</p>
               </div>
-              <span id="vc-status-pill" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">-</span>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="bookCurrentVoiceTrain()"
+                  class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition">
+                  🎫 Book Ticket
+                </button>
+                <span id="vc-status-pill" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">-</span>
+              </div>
             </div>
 
             <div id="vc-jp-box" class="hidden bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800/80 rounded-xl p-4 space-y-2">
@@ -874,16 +988,6 @@
               </table>
             </div>
           </div>
-
-          <details class="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 text-xs group">
-            <summary class="font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer flex items-center justify-between select-none">
-              <span>⚙️ Raw Voice Assistant JSON</span>
-              <span class="text-sky-500 group-open:rotate-180 transition-transform">▼</span>
-            </summary>
-            <div class="mt-3 relative">
-              <pre id="vc-json-viewer" class="bg-slate-950 p-4 rounded-xl text-slate-300 overflow-x-auto text-[11px] max-h-72 border border-slate-800">{}</pre>
-            </div>
-          </details>
         </div>
       </div>
     </section>
@@ -902,6 +1006,23 @@
         </div>
 
       <div id="auth-form-view" class="space-y-4">
+        <button type="button" id="google-signin-btn" onclick="startGoogleSignIn()"
+          class="w-full py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-white font-semibold text-sm flex items-center justify-center gap-2.5 shadow-sm transition">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+          </svg>
+          <span>Continue with Google</span>
+        </button>
+
+        <div class="relative flex items-center py-1">
+          <div class="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
+          <span class="shrink mx-3 text-[11px] font-medium text-slate-400 uppercase tracking-wider">or with email</span>
+          <div class="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
+        </div>
+
         <div class="grid grid-cols-2 rounded-xl bg-slate-100 dark:bg-slate-950 p-1 border border-slate-200 dark:border-slate-800 text-xs">
           <button type="button" id="auth-tab-login" onclick="setAuthTab('login')" class="py-2 rounded-lg font-semibold bg-sky-600 text-white">Sign In</button>
           <button type="button" id="auth-tab-register" onclick="setAuthTab('register')" class="py-2 rounded-lg font-medium text-slate-600 dark:text-slate-400">Create Account</button>
@@ -913,13 +1034,13 @@
             class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white">
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Email Address</label>
-          <input type="email" id="auth-email" placeholder="you@example.com"
+          <label for="auth-email" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Email Address</label>
+          <input type="email" id="auth-email" name="email" autocomplete="email" placeholder="you@example.com"
             class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white">
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Password</label>
-          <input type="password" id="auth-password" placeholder="At least 6 characters"
+          <label for="auth-password" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Password</label>
+          <input type="password" id="auth-password" name="password" autocomplete="current-password" placeholder="At least 6 characters"
             class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white">
         </div>
 
@@ -931,18 +1052,84 @@
         </button>
       </div>
 
+      <!-- Google Account / Email Chooser View -->
+      <div id="google-account-picker" class="hidden space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h4 class="text-sm font-bold text-slate-900 dark:text-white">Choose a Google account</h4>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Select an email to continue to RailSaathi</p>
+          </div>
+          <button type="button" onclick="cancelGoogleAccountPicker()" class="text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline">← Email login</button>
+        </div>
+
+        <div id="google-oauth-trigger-wrap" class="hidden">
+          <button type="button" id="google-oauth-popup-btn" onclick="triggerGoogleOAuthSelectAccount()"
+            class="w-full py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs shadow transition">
+            Open Google Account Chooser (All Gmail Accounts) ↗
+          </button>
+        </div>
+
+        <div id="google-dev-notice" class="hidden p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-800 dark:text-amber-200 leading-relaxed">
+          <strong>Local Email Chooser:</strong> Live Google OAuth popup (which reads Chrome's signed-in Gmail accounts) requires setting <code>GOOGLE_CLIENT_ID</code> in <code>.env</code>. Pick any existing email below or enter your Google email to sign in now.
+        </div>
+
+        <div id="google-accounts-list" class="space-y-2 max-h-60 overflow-y-auto thin-scroll pr-1"></div>
+
+        <!-- Password Verification Box for Selected Local Account -->
+        <form id="google-selected-account-form" onsubmit="event.preventDefault(); submitSelectedGooglePassword();" class="hidden p-3 rounded-xl bg-sky-500/10 border border-sky-500/30 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-semibold text-slate-800 dark:text-slate-200 truncate">Password for <strong id="google-selected-email-label">-</strong></span>
+            <button type="button" onclick="clearSelectedGoogleAccount()" class="text-[11px] font-semibold text-slate-500 hover:underline shrink-0">Change</button>
+          </div>
+          <div class="flex gap-2">
+            <input type="password" id="google-selected-password" name="password" autocomplete="current-password" placeholder="Enter your password"
+              class="flex-1 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white">
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shrink-0 transition">
+              Sign In
+            </button>
+          </div>
+        </form>
+
+        <form id="google-custom-email-wrap" onsubmit="event.preventDefault(); submitCustomGoogleEmail();" autocomplete="on" class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+          <label for="google-custom-email" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-400">Use another Google email</label>
+          <input type="text" id="google-custom-name" name="name" autocomplete="name" placeholder="Your Name (optional)"
+            class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white">
+          <input type="email" id="google-custom-email" name="email" autocomplete="email" inputmode="email" placeholder="yourname@gmail.com"
+            class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white">
+          <div class="flex gap-2">
+            <input type="password" id="google-custom-password" name="password" autocomplete="current-password" placeholder="Password (min 6 characters)"
+              class="flex-1 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white">
+            <button type="submit" id="google-custom-submit-btn"
+              class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shrink-0 transition">
+              Continue
+            </button>
+          </div>
+        </form>
+
+        <p id="google-picker-error" class="hidden text-xs text-rose-600 dark:text-rose-400 font-medium"></p>
+      </div>
+
       <div id="auth-account-view" class="hidden space-y-4 text-sm">
         <div class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-1.5">
-          <div class="font-bold text-slate-900 dark:text-white" id="acct-name">-</div>
-          <div class="text-xs text-slate-500" id="acct-email">-</div>
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-bold text-slate-900 dark:text-white" id="acct-name">-</div>
+            <span id="acct-provider-pill" class="hidden px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">Google</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs text-slate-500" id="acct-email">-</span>
+            <span id="acct-email-pro-badge" class="hidden px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px] font-black uppercase tracking-wider">PRO</span>
+          </div>
           <div class="pt-1 flex items-center gap-2">
             <span id="acct-plan-pill" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300">-</span>
             <span id="acct-expiry" class="text-[11px] text-slate-500"></span>
           </div>
         </div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <button type="button" onclick="closeAuthModal(); openSubscriptionModal();" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition">
             Manage Subscription
+          </button>
+          <button type="button" onclick="startGoogleSignIn()" class="px-3.5 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-white font-semibold text-xs transition">
+            Switch Google Email
           </button>
           <button type="button" onclick="logoutUser()" class="px-4 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 border border-rose-500/30 font-semibold text-xs transition">
             Log Out
@@ -968,21 +1155,26 @@
 
       <div id="sub-plans-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
 
-      <div id="sub-checkout-footer" class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div>
-          <span class="font-semibold text-slate-800 dark:text-slate-200 block">Payment Method</span>
-          <span class="text-slate-500">Instant UPI / Card activation (ready for Razorpay/Stripe)</span>
+      <div id="sub-checkout-footer" class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="font-semibold text-slate-800 dark:text-slate-200 block">Choose Payment Method (Verified Real Payment)</span>
+            <span id="sub-gateway-status" class="text-[11px] text-slate-500 dark:text-slate-400">Checking payment gateway status...</span>
+          </div>
+          <select id="sub-payment-method" class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-slate-800 dark:text-slate-200 font-semibold">
+            <option value="upi">📱 UPI (GPay / PhonePe / Paytm)</option>
+            <option value="card">💳 Credit / Debit Card</option>
+            <option value="netbanking">🏦 NetBanking</option>
+            <option value="wallet">👛 Wallets</option>
+          </select>
         </div>
-        <select id="sub-payment-method" class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-slate-800 dark:text-slate-200">
-          <option value="upi_instant">UPI Instant</option>
-          <option value="card">Credit / Debit Card</option>
-        </select>
+        <div id="sub-payment-error" class="hidden p-2.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-[11px] font-medium"></div>
       </div>
     </div>
     </section>
 
     <!-- =================================================================== -->
-    <!-- VIEW 7: STATION UTILITIES (Hotel, Hospital, Food Order, Settings)   -->
+    <!-- VIEW 7: STATION UTILITIES (Hotel, Settings)                         -->
     <!-- =================================================================== -->
     <section id="utility-modal" class="hidden space-y-5">
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-3xl mx-auto w-full p-4 sm:p-6 shadow-xl space-y-5">
@@ -999,74 +1191,16 @@
 
       <!-- Hotel Panel -->
       <div id="util-panel-hotel" class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-sky-500/10 border border-sky-500/25 text-xs">
+          <span id="hotel-live-loc-bar" class="text-sky-800 dark:text-sky-200 font-medium">📍 Detecting your live location...</span>
+          <button type="button" onclick="refreshUtilityLiveLocation('hotel', true)" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold transition">📍 Live GPS</button>
+        </div>
         <div class="flex gap-2">
-          <input type="text" id="hotel-station-input" placeholder="Station name or code (e.g. Gorakhpur Jn)"
+          <input type="text" id="hotel-station-input" placeholder="Station name, city, or live location"
             class="flex-1 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-white">
           <button type="button" onclick="refreshHotelLinks()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold">Find Stays</button>
         </div>
         <div id="hotel-results-list" class="space-y-2.5"></div>
-      </div>
-
-      <!-- Hospital Panel -->
-      <div id="util-panel-hospital" class="hidden space-y-4">
-        <div class="flex gap-2">
-          <input type="text" id="hospital-station-input" placeholder="Station name or code for nearest medical help"
-            class="flex-1 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-white">
-          <button type="button" onclick="refreshHospitalLinks()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold">Locate Medical</button>
-        </div>
-        <div id="hospital-results-list" class="space-y-3"></div>
-      </div>
-
-      <!-- Food Stall & Order Panel (Auto-Fills from Booked Ticket + Pre-Confirmation Step) -->
-      <div id="util-panel-food" class="hidden space-y-4">
-        <div id="food-ticket-banner"></div>
-
-        <div id="food-ticket-select-wrap" class="hidden text-xs">
-          <label class="block font-medium text-slate-600 dark:text-slate-400 mb-1">Select Booked Ticket for Delivery</label>
-          <select id="food-ticket-select" onchange="applyBookedTicketToFoodForm(this.value)"
-            class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white"></select>
-        </div>
-
-        <div id="food-select-step" class="space-y-4">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-            <input type="text" id="food-station-input" placeholder="Delivery Station (e.g. BPL)"
-              class="bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-            <input type="text" id="food-train-input" placeholder="Train # (e.g. 15103)"
-              class="bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-            <input type="text" id="food-coach-input" placeholder="Coach &amp; Seat (e.g. B2 / 34)"
-              class="bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-            <input type="text" id="food-pax-input" placeholder="Passenger Name (Optional)"
-              class="bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
-          </div>
-          <div id="food-menu-list" class="space-y-2 max-h-60 overflow-y-auto thin-scroll pr-1"></div>
-          <div id="food-order-status" class="hidden p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-xs text-emerald-800 dark:text-emerald-200"></div>
-          <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
-            <span id="food-cart-total" class="text-sm font-bold text-slate-900 dark:text-white">0 items • ₹0</span>
-            <div class="flex items-center gap-2">
-              <a href="https://www.ecatering.irctc.co.in/" target="_blank" rel="noopener noreferrer" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold">IRCTC eCatering ↗</a>
-              <button type="button" id="food-place-order-btn" onclick="reviewFoodOrderBeforeConfirm()" disabled
-                class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-bold transition">
-                Review &amp; Confirm Order →
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Food Order Confirmation Step -->
-        <div id="food-confirm-step" class="hidden space-y-4">
-          <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/40 space-y-2">
-            <h4 class="text-sm font-bold text-slate-900 dark:text-white">Confirm Your Food Order</h4>
-            <div id="food-confirm-summary"></div>
-          </div>
-          <div class="flex gap-2">
-            <button type="button" onclick="backToEditFoodOrder()" class="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-white text-xs font-semibold">
-              ✏️ Edit Order
-            </button>
-            <button type="button" id="food-final-confirm-btn" onclick="confirmPlaceFoodOrder()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition">
-              ✅ Confirm &amp; Place Food Order
-            </button>
-          </div>
-        </div>
       </div>
 
       <!-- Settings Panel (Language + Display Theme + Voice Controls) -->
@@ -1162,6 +1296,11 @@
           <button type="button" id="sc-mode-complaint" onclick="setShareComplaintMode('delay')" class="py-2 px-3 rounded-lg font-semibold text-slate-600 dark:text-slate-300 transition">🚨 Railway Complaint</button>
         </div>
 
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs">
+          <span id="sc-live-loc-bar" class="text-emerald-800 dark:text-emerald-200 font-medium">📍 Detecting your live location...</span>
+          <button type="button" onclick="refreshUtilityLiveLocation('share', true)" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold transition">📍 Live GPS</button>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div>
             <label class="block font-medium text-slate-600 dark:text-slate-400 mb-1">Post / Issue Type</label>
@@ -1242,19 +1381,19 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- VIEW 9: PROFESSIONAL SUPPORT CHATBOT (11 Indian Languages)          -->
+    <!-- VIEW 9: CONTACT US, UTILITIES MENU & PASSENGER SUPPORT CARE         -->
     <!-- =================================================================== -->
     <section id="support-bot-modal" class="hidden space-y-5">
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-3xl mx-auto w-full p-4 sm:p-6 shadow-xl space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 dark:border-slate-800 pb-3">
           <div class="flex items-center gap-3 min-w-0">
-            <div data-view-icon="chatbot" class="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0 shadow"></div>
+            <div data-view-icon="contact" class="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0 shadow"></div>
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
                 <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Online • 24×7 Passenger Care</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Contact Us • 24×7 Passenger Care</span>
               </div>
-              <h3 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white truncate">RailSaathi Support Assistant</h3>
+              <h3 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white truncate">Contact Us &amp; Support Desk</h3>
             </div>
           </div>
           <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
@@ -1273,6 +1412,11 @@
               <option value="pa">ਪੰਜਾਬੀ (Punjabi)</option>
               <option value="od">ଓଡ଼ିଆ (Odia)</option>
             </select>
+            <button type="button" id="contact-util-settings-btn" onclick="openUtilityModal('settings')" aria-label="Settings" title="App &amp; Theme Settings"
+              class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center gap-1 transition">
+              <span data-view-icon="settings" class="inline-flex items-center"></span>
+              <span>Settings</span>
+            </button>
             <button type="button" id="support-bot-clear-btn" onclick="clearSupportChat()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition">Clear</button>
             <button type="button" onclick="closeSupportBotModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition">← Back</button>
           </div>
@@ -1301,31 +1445,34 @@
           </button>
         </div>
 
-        <!-- Verified Railway Helplines Bar -->
+        <!-- Verified Railway Helplines & Email Bar -->
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800 text-[11px]">
-          <span class="text-slate-500 font-medium">Direct Helplines:</span>
+          <span class="text-slate-500 font-medium">Direct Helplines &amp; Contact:</span>
           <div class="flex flex-wrap gap-1.5">
             <a href="tel:139" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 font-bold">📞 139 RailMadad</a>
             <a href="tel:182" class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 font-bold">🛡️ 182 RPF</a>
             <a href="tel:108" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-bold">🚑 108 Ambulance</a>
+            <button type="button" onclick="openShareComplaintModal('delay')" class="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 font-bold">✉️ Email / Grievance</button>
           </div>
         </div>
       </div>
     </section>
 
     <!-- =================================================================== -->
-    <!-- VIEW 10: TICKET BOOKING (With Review Confirmation & Saved PNR List) -->
+    <!-- VIEW 10: BOOKED & TICKET HISTORY + SEARCH-TRIGGERED BOOKING FLOW    -->
     <!-- =================================================================== -->
     <section id="booking-modal" class="hidden space-y-5">
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-3xl mx-auto w-full p-6 shadow-xl space-y-5">
         <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
           <div>
-            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Express Ticket Booking</span>
-            <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">🎫 Book Train Ticket (UI or Voice AI)</h3>
+            <span id="bk-header-subtitle" class="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">My Tickets</span>
+            <h3 id="bk-header-title" class="text-lg font-extrabold text-slate-900 dark:text-white">🎫 Booked &amp; Ticket History</h3>
           </div>
           <button type="button" onclick="closeTicketBookingModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition">← Back</button>
         </div>
 
+      <!-- Search-Triggered Ticket Booking Flow (Hidden when opened from bottom Ticket tab) -->
+      <div id="bk-booking-flow" class="hidden space-y-4">
       <!-- Step 1: Booking Form -->
       <div id="bk-form-step" class="space-y-3 text-xs">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1397,16 +1544,21 @@
 
         <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
           <div class="font-bold text-slate-900 dark:text-white">Estimated Fare: <span id="bk-fare-preview" class="text-emerald-600 dark:text-emerald-400 font-mono">₹1150</span></div>
-          <button type="button" onclick="reviewBookingBeforeConfirm()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">
-            Review &amp; Confirm Booking →
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="reviewBookingBeforeConfirm()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-white font-semibold transition">
+              Review Details
+            </button>
+            <button type="button" id="bk-irctc-btn" onclick="proceedToIrctcBooking()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow transition">
+              🎫 Book on IRCTC ↗
+            </button>
+          </div>
         </div>
       </div>
 
       <!-- Step 2: Confirm Booking Before Finalizing -->
       <div id="bk-confirm-step" class="hidden space-y-4">
         <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/40 space-y-2">
-          <h4 class="text-sm font-bold text-slate-900 dark:text-white">Please Confirm Ticket Details</h4>
+          <h4 class="text-sm font-bold text-slate-900 dark:text-white">Confirm Details &amp; Continue to IRCTC</h4>
           <div id="bk-confirm-summary"></div>
         </div>
         <div class="flex gap-2 text-xs">
@@ -1414,81 +1566,198 @@
             ✏️ Edit Details
           </button>
           <button type="button" id="bk-final-confirm-btn" onclick="confirmTicketBooking()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow transition">
-            ✅ Confirm &amp; Issue Ticket
+            🎫 Book on Official IRCTC ↗
           </button>
         </div>
       </div>
 
       <!-- Success Banner -->
       <div id="bk-success-box" class="hidden p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/40"></div>
+      </div>
 
-      <!-- Saved Booked Tickets List -->
-      <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
-        <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">My Booked Tickets (Auto-used by Food Order)</span>
-        <div id="bk-saved-tickets" class="space-y-2 max-h-48 overflow-y-auto thin-scroll pr-1"></div>
+      <!-- Booked & Ticket History Panel (Auto-shown on Ticket tab & after booking) -->
+      <div id="bk-tickets-history-panel" class="space-y-4">
+        <!-- Scan Physical Ticket / Platform Board Banner inside Ticket Section -->
+        <button type="button" id="bk-scan-ticket-btn" onclick="triggerTicketScan()"
+          class="w-full text-left px-4 py-3 rounded-2xl bg-gradient-to-r from-indigo-500/10 via-sky-500/10 to-emerald-500/10 hover:from-indigo-500/15 hover:to-emerald-500/15 border border-indigo-500/30 flex items-center justify-between gap-3 transition group">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center text-base shrink-0 shadow-sm">📸</span>
+            <div class="min-w-0">
+              <div class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">Scan Physical Ticket or Platform Board</div>
+              <div class="text-[11px] text-slate-600 dark:text-slate-300 truncate">Upload photo → Gemini Vision extracts train, PNR &amp; seat and starts Live Tracking</div>
+            </div>
+          </div>
+          <span class="px-3 py-1.5 rounded-full bg-indigo-600 text-white text-[11px] font-bold shrink-0 group-hover:bg-indigo-500 transition">Scan Now →</span>
+        </button>
+        <div id="ticket-scan-status" class="hidden px-4 py-2.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 text-xs text-indigo-800 dark:text-indigo-200"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="grid grid-cols-2 rounded-xl bg-slate-100 dark:bg-slate-950 p-1 border border-slate-200 dark:border-slate-800 text-xs">
+            <button type="button" id="bk-tab-booked" onclick="setTicketHistoryTab('booked')"
+              class="px-4 py-1.5 rounded-lg font-bold bg-emerald-600 text-white shadow-sm transition">
+              🎫 Booked (0)
+            </button>
+            <button type="button" id="bk-tab-history" onclick="setTicketHistoryTab('history')"
+              class="px-4 py-1.5 rounded-lg font-semibold text-slate-600 dark:text-slate-300 transition">
+              🕒 History (0)
+            </button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="bk-autofetch-btn" onclick="autoFetchBookedTicketsStatus(true)"
+              class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold transition">
+              ↻ Auto-Fetch Live
+            </button>
+            <button type="button" onclick="navigateTo('home')"
+              class="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 border border-sky-500/30 text-xs font-semibold transition">
+              🔍 Search Train to Book
+            </button>
+          </div>
+        </div>
+
+        <div id="bk-saved-tickets" class="space-y-2.5 max-h-96 overflow-y-auto thin-scroll pr-1"></div>
       </div>
     </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 11: 3 AM STATION WAKE-UP ALARM (PRO GPS + ETA + VOICE ALERT)   -->
+    <!-- =================================================================== -->
+    <section id="wake-alarm-modal" class="hidden space-y-5">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl mx-auto w-full p-5 sm:p-6 shadow-xl space-y-5">
+        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">RailSaathi Pro · GPS + ETA Geofence</span>
+            <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">⏰ 3 AM Station Wake-Up Alarm</h3>
+          </div>
+          <button type="button" onclick="returnFromPanelPage()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition">← Back</button>
+        </div>
+
+        <form onsubmit="event.preventDefault(); saveManualWakeAlarm();" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <input type="text" id="wake-train-input" placeholder="Train # (e.g. 15103)" required
+            class="bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
+          <input type="text" id="wake-station-input" placeholder="Station Code (e.g. BNRS)" required
+            class="bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
+          <select id="wake-threshold-select" class="bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white font-semibold">
+            <option value="15" selected>15 min / 10 km before</option>
+            <option value="10">10 min / 8 km before</option>
+            <option value="25">25 min / 20 km before</option>
+          </select>
+          <div class="sm:col-span-3 flex flex-wrap gap-2">
+            <button type="submit" class="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold transition">
+              ⏰ Activate Wake-Up Alarm
+            </button>
+            <button type="button" id="wake-test-voice-btn" onclick="triggerWakeAlarmAlert({ trainNumber: document.getElementById('wake-train-input')?.value || '15103', stationCode: document.getElementById('wake-station-input')?.value || 'BNRS', stationName: document.getElementById('wake-station-input')?.value || 'your destination' }, true)"
+              class="px-4 py-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 border border-sky-500/30 font-semibold transition">
+              🔊 Test Voice Alert
+            </button>
+          </div>
+        </form>
+
+        <div id="wake-alarms-list" class="space-y-2.5"></div>
+      </div>
     </section>
 
   </main>
 
   <!-- =================================================================== -->
-  <!-- BOTTOM ACCESSIBLE ICON DOCK: Mirrors Selected Icon to Top Header    -->
+  <!-- FLOATING CORNER RAIL.AI CIRCLE BUTTON & VOICE LIVE TRANSCRIBE       -->
   <!-- =================================================================== -->
-  <footer class="fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur shadow-2xl safe-bottom-dock">
-    <nav aria-label="Primary Features & Utilities" class="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 pt-1.5 flex items-center justify-start md:justify-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar snap-x">
-      <button type="button" id="dock-search-btn" onclick="navigateTo('home')" aria-label="Search Trains" title="Search Trains"
-        class="dock-item snap-start shrink-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition">
-        <span data-view-icon="search" class="inline-flex items-center"></span>
-        <span class="text-[10px] sm:text-[11px] font-semibold whitespace-nowrap">Search</span>
+  <div id="rail-ai-corner" class="fixed bottom-24 right-4 sm:bottom-4 sm:right-6 z-50 flex flex-col items-end gap-2.5 pointer-events-none">
+
+    <!-- Voice-Only Rail.ai Live Transcribe Panel -->
+    <div id="rail-ai-drawer" class="pointer-events-auto hidden w-[calc(100vw-2rem)] max-w-sm rounded-2xl border border-sky-200 dark:border-sky-500/40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl shadow-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-full bg-gradient-to-r from-sky-600 to-indigo-600 text-white text-[10px] font-extrabold tracking-wide">Rail.ai</span>
+          <span id="rail-ai-status-pill" class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Ready</span>
+        </div>
+        <button type="button" onclick="closeRailAiDrawer()" aria-label="Close Rail.ai" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold">✕</button>
+      </div>
+
+      <!-- Pro Feature & Remaining Query Limit Bar -->
+      <div id="rail-ai-plan-bar" class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px]">
+        <span id="rail-ai-limit-badge" class="font-bold text-amber-800 dark:text-amber-200 truncate">Free Trial: 3/3 left</span>
+        <button type="button" id="rail-ai-upgrade-btn" onclick="openSubscriptionModal()"
+          class="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-[10px] shrink-0 transition">
+          Go Pro →
+        </button>
+      </div>
+
+      <!-- Waveform + Mic Control -->
+      <div class="flex items-center gap-3">
+        <button type="button" id="rail-ai-mic-btn" onclick="toggleRailAiMic()"
+          class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-sky-600 hover:from-rose-500 hover:to-sky-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-rose-600/20 transition">
+          <span id="rail-ai-mic-icon">🎤</span>
+          <span id="rail-ai-mic-label">Tap to Speak</span>
+        </button>
+        <div id="rail-ai-waveform" class="flex items-center h-10 px-2.5 bg-slate-100 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 shrink-0">
+          <div class="wave-bar" style="height: 6px;"></div>
+          <div class="wave-bar" style="height: 10px;"></div>
+          <div class="wave-bar" style="height: 18px;"></div>
+          <div class="wave-bar" style="height: 14px;"></div>
+          <div class="wave-bar" style="height: 22px;"></div>
+          <div class="wave-bar" style="height: 10px;"></div>
+        </div>
+      </div>
+
+      <!-- Live Transcribe Output -->
+      <div class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3 space-y-1">
+        <span class="block text-[10px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">Live Transcribe</span>
+        <p id="rail-ai-live-transcript" class="text-xs sm:text-sm text-slate-800 dark:text-slate-100 min-h-[2.25rem] leading-relaxed">
+          Speak now — your words will appear live here...
+        </p>
+      </div>
+
+      <!-- Voice Reply + Audio -->
+      <div id="rail-ai-reply-box" class="hidden bg-sky-500/10 border border-sky-500/30 rounded-xl p-3 space-y-2">
+        <p id="rail-ai-reply-text" class="text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 leading-relaxed"></p>
+        <audio id="rail-ai-audio-player" controls class="w-full h-8"></audio>
+      </div>
+
+      <!-- Paywall Banner when Free AI Talk Limit is Reached -->
+      <div id="rail-ai-paywall-banner" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/35 p-3 space-y-2 text-xs">
+        <p class="font-semibold text-amber-900 dark:text-amber-200">
+          Free Rail.ai talk limit reached. Upgrade to <strong>RailSaathi Pro</strong> for unlimited multilingual voice talk &amp; 3 AM Wake-Up Alarm.
+        </p>
+        <button type="button" onclick="closeRailAiDrawer(); openSubscriptionModal();"
+          class="w-full py-2 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-xs transition">
+          Upgrade to Pro (₹149/mo) →
+        </button>
+      </div>
+    </div>
+
+    <!-- Corner Circle Button (Modern Rotating Halo Orb) -->
+    <div class="pointer-events-auto rail-ai-orb-wrap shadow-2xl shadow-indigo-600/35 transition-transform hover:scale-105 active:scale-95">
+      <div class="rail-ai-orb-ring" aria-hidden="true"></div>
+      <button type="button" id="rail-ai-toggle-btn" onclick="toggleRailAiDrawer()" aria-expanded="false" aria-controls="rail-ai-drawer" aria-label="Open Rail.ai Voice &amp; Live Transcribe" title="Rail.ai Voice"
+        class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-sky-500 via-indigo-600 to-violet-600 hover:from-sky-400 hover:to-violet-500 text-white ring-2 ring-white/90 dark:ring-slate-950/90 flex flex-col items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">
+        <span id="rail-ai-icon" class="text-base sm:text-lg leading-none">🎤</span>
+        <span class="text-[10px] sm:text-[11px] font-extrabold tracking-tight leading-tight mt-0.5">Rail.ai</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- BOTTOM DOCK: Floating Modern Rounded Pill (Home, Ticket, Contact Us) -->
+  <!-- =================================================================== -->
+  <footer class="fixed bottom-3 inset-x-0 z-40 px-3 pointer-events-none safe-bottom-dock">
+    <nav aria-label="Primary Navigation" class="pointer-events-auto max-w-sm mx-auto p-1.5 rounded-full border border-slate-200/80 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl shadow-2xl shadow-slate-900/15 dark:shadow-black/50 grid grid-cols-3 gap-1.5">
+      <button type="button" id="dock-home-btn" onclick="navigateTo('home')" aria-label="Home" title="Home"
+        class="dock-item flex flex-col items-center justify-center gap-0.5 py-2 px-3 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition">
+        <span data-view-icon="home" class="inline-flex items-center"></span>
+        <span class="text-[11px] font-semibold whitespace-nowrap">Home</span>
       </button>
 
-      <button type="button" id="dock-book-btn" onclick="openTicketBookingModal()" aria-label="Book Ticket" title="Book Ticket"
-        class="dock-item snap-start shrink-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition">
+      <button type="button" id="dock-book-btn" onclick="openMyTicketsView('booked')" aria-label="Ticket" title="Booked &amp; Ticket History"
+        class="dock-item flex flex-col items-center justify-center gap-0.5 py-2 px-3 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition">
         <span data-view-icon="book" class="inline-flex items-center"></span>
-        <span class="text-[10px] sm:text-[11px] font-semibold whitespace-nowrap">Book</span>
+        <span class="text-[11px] font-semibold whitespace-nowrap">Ticket</span>
       </button>
 
-      <button type="button" id="dock-voice-btn" onclick="navigateTo('voice-chat')" aria-label="AI Voice Chatbot" title="AI Voice Chatbot"
-        class="dock-item snap-start shrink-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition">
-        <span data-view-icon="voice" class="inline-flex items-center"></span>
-        <span class="text-[10px] sm:text-[11px] font-semibold whitespace-nowrap">AI Voice</span>
-      </button>
-
-      <button type="button" id="dock-hotel-btn" onclick="openUtilityModal('hotel')" aria-label="Hotels Near Station" title="Hotels Near Station"
-        class="dock-item snap-start shrink-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition">
-        <span data-view-icon="hotel" class="inline-flex items-center"></span>
-        <span class="text-[10px] sm:text-[11px] font-semibold whitespace-nowrap">Hotel</span>
-      </button>
-
-      <button type="button" id="dock-hospital-btn" onclick="openUtilityModal('hospital')" aria-label="Hospitals Near Station" title="Hospitals Near Station"
-        class="dock-item snap-start shrink-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition">
-        <span data-view-icon="hospital" class="inline-flex items-center"></span>
-        <span class="text-[10px] sm:text-[11px] font-semibold whitespace-nowrap">Hospital</span>
-      </button>
-
-      <button type="button" id="dock-food-btn" onclick="openUtilityModal('food')" aria-label="Order Food" title="Order Food"
-        class="dock-item snap-start shrink-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition">
-        <span data-view-icon="food" class="inline-flex items-center"></span>
-        <span class="text-[10px] sm:text-[11px] font-semibold whitespace-nowrap">Food Order</span>
-      </button>
-
-      <button type="button" id="dock-share-btn" onclick="openShareComplaintModal('journey_share')" aria-label="Share Journey or Complain" title="Share Journey or Complain"
-        class="dock-item snap-start shrink-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 transition">
-        <span data-view-icon="share" class="inline-flex items-center"></span>
-        <span class="text-[10px] sm:text-[11px] font-semibold whitespace-nowrap">Share</span>
-      </button>
-
-      <button type="button" id="dock-support-bot-btn" onclick="openSupportBotModal()" aria-label="Passenger Support Chatbot" title="Support Chatbot"
-        class="dock-item snap-start shrink-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition">
-        <span data-view-icon="chatbot" class="inline-flex items-center"></span>
-        <span class="text-[10px] sm:text-[11px] font-semibold whitespace-nowrap">Support Bot</span>
-      </button>
-
-      <button type="button" id="dock-settings-btn" onclick="openUtilityModal('settings')" aria-label="Settings" title="Settings"
-        class="dock-item snap-start shrink-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition">
-        <span data-view-icon="settings" class="inline-flex items-center"></span>
-        <span class="text-[10px] sm:text-[11px] font-semibold whitespace-nowrap">Settings</span>
+      <button type="button" id="dock-contact-btn" onclick="openSupportBotModal()" aria-label="Contact Us" title="Contact Us"
+        class="dock-item flex flex-col items-center justify-center gap-0.5 py-2 px-3 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition">
+        <span data-view-icon="contact" class="inline-flex items-center"></span>
+        <span class="text-[11px] font-semibold whitespace-nowrap">Contact Us</span>
       </button>
     </nav>
   </footer>

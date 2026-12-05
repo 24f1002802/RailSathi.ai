@@ -72,9 +72,20 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         logger.info("Shutting down %s", settings.APP_NAME)
 
 
-def create_app() -> FastAPI:
+_DEFAULT_DEV_SECRET = "railsaathi-dev-secret-change-in-production"
+
+
+def create_app(custom_settings=None) -> FastAPI:
     """Create and configure the FastAPI application instance."""
-    settings = get_settings()
+    settings = custom_settings or get_settings()
+    is_prod = settings.ENVIRONMENT.strip().lower() == "production"
+
+    if is_prod:
+        secret = (settings.AUTH_SECRET_KEY or "").strip()
+        if not secret or secret == _DEFAULT_DEV_SECRET or len(secret) < 24:
+            raise RuntimeError(
+                "Insecure AUTH_SECRET_KEY in production! Set a random >=24-char AUTH_SECRET_KEY in .env before starting in ENVIRONMENT=production."
+            )
 
     app = FastAPI(
         title=f"{settings.APP_NAME} API",
@@ -85,24 +96,31 @@ def create_app() -> FastAPI:
             "and Sarvam AI TTS voice generation—ready for Exotel telephony integration."
         ),
         lifespan=lifespan,
-        docs_url="/docs",
-        redoc_url="/redoc",
+        docs_url=None if (is_prod and not settings.DEBUG) else "/docs",
+        redoc_url=None if (is_prod and not settings.DEBUG) else "/redoc",
     )
 
-    # Enable CORS for web console and telephony dashboard integrations
+    raw_origins = [o.strip() for o in (settings.CORS_ALLOWED_ORIGINS or "*").split(",") if o.strip()]
+    cors_origins = raw_origins or ["*"]
+    allow_creds = cors_origins != ["*"]
+
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_origins=cors_origins,
+        allow_credentials=allow_creds,
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Requested-With"],
     )
 
     @app.middleware("http")
-    async def rate_limit_middleware(request: Request, call_next):
+    async def rate_limit_and_security_headers_middleware(request: Request, call_next):
         cfg = get_settings()
         if cfg.RATE_LIMIT_ENABLED and request.url.path.startswith("/api/"):
-            forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+            forwarded = (
+                request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+                if cfg.TRUST_PROXY_HEADERS
+                else ""
+            )
             client_ip = forwarded or (request.client.host if request.client else "unknown")
             limiter = get_rate_limiter(limit_per_minute=cfg.RATE_LIMIT_PER_MINUTE)
             allowed, retry_after = limiter.check(client_ip, limit_override=cfg.RATE_LIMIT_PER_MINUTE)
@@ -116,7 +134,12 @@ def create_app() -> FastAPI:
                         details=f"Rate limit exceeded ({cfg.RATE_LIMIT_PER_MINUTE} requests/min).",
                     ).model_dump(),
                 )
-        return await call_next(request)
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("Permissions-Policy", "camera=(), geolocation=(self), microphone=(self)")
+        return response
 
     # -----------------------------------------------------------------------
     # Railway Service Exception Handlers

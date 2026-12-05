@@ -20,6 +20,7 @@ class TTLCache:
         self.default_ttl_seconds = default_ttl_seconds
         self.max_entries = max(1, max_entries)
         self._store: "OrderedDict[str, _CacheEntry]" = OrderedDict()
+        self._stale_store: "OrderedDict[str, Any]" = OrderedDict()
         self._inflight: Dict[str, asyncio.Task[Any]] = {}
 
     def get(self, key: str) -> Optional[Any]:
@@ -29,9 +30,27 @@ class TTLCache:
             return None
         if time.monotonic() > entry.expires_at:
             self._store.pop(key, None)
+            self._set_stale(key, entry.value)
             return None
         self._store.move_to_end(key)
         return entry.value
+
+    def _set_stale(self, key: str, value: Any) -> None:
+        """Keep a bounded fallback copy for serving when upstream is rate-limited/down."""
+        if key in self._stale_store:
+            self._stale_store.move_to_end(key)
+        self._stale_store[key] = value
+        while len(self._stale_store) > self.max_entries:
+            self._stale_store.popitem(last=False)
+
+    def get_stale(self, key: str) -> Optional[Any]:
+        """Return the last-known cached value even if its fresh TTL has expired."""
+        if key in self._store:
+            return self._store[key].value
+        if key in self._stale_store:
+            self._stale_store.move_to_end(key)
+            return self._stale_store[key]
+        return None
 
     def set(self, key: str, value: Any, ttl_seconds: Optional[int] = None) -> None:
         """Store a value with a TTL in seconds and evict oldest entries when full."""
@@ -44,6 +63,7 @@ class TTLCache:
             value=value,
             expires_at=time.monotonic() + ttl,
         )
+        self._set_stale(key, value)
         while len(self._store) > self.max_entries:
             self._store.popitem(last=False)
 
@@ -64,10 +84,12 @@ class TTLCache:
     def delete(self, key: str) -> None:
         """Remove a key from the cache."""
         self._store.pop(key, None)
+        self._stale_store.pop(key, None)
 
     def clear(self) -> None:
         """Remove all entries from the cache."""
         self._store.clear()
+        self._stale_store.clear()
         self._inflight.clear()
 
     def __len__(self) -> int:

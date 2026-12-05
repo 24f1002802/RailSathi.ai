@@ -42,16 +42,23 @@ class Settings(BaseSettings):
     HTTP_POOL_MAX_KEEPALIVE: int = 50
     RATE_LIMIT_ENABLED: bool = True
     RATE_LIMIT_PER_MINUTE: int = 120
+    # Optional Redis connection URI for multi-worker cache/rate limiting
     REDIS_URL: str = ""
 
-    # Authentication & Paid Subscription (AI Voice Chatbot)
+    # Authentication, Google OAuth & Paid Subscription (AI Voice Chatbot)
     AUTH_SECRET_KEY: str = "railsaathi-dev-secret-change-in-production"
     AUTH_TOKEN_EXPIRE_HOURS: int = 168
+    # Web OAuth Client ID from Google Cloud Console (enables live Google Account Chooser)
+    GOOGLE_CLIENT_ID: str = ""
     DATABASE_PATH: str = "railsaathi.db"
     SUBSCRIPTION_ENFORCEMENT_ENABLED: bool = True
     FREE_AI_TRIAL_LIMIT: int = 3
     PRO_MONTHLY_PRICE_INR: int = 149
     PRO_ANNUAL_PRICE_INR: int = 999
+    # Razorpay API keys from https://dashboard.razorpay.com/app/keys (required when REQUIRE_REAL_PAYMENT=True)
+    RAZORPAY_KEY_ID: str = ""
+    RAZORPAY_KEY_SECRET: str = ""
+    REQUIRE_REAL_PAYMENT: bool = True
 
     # Exotel Telephony Configuration (Phase 3)
     EXOTEL_SAMPLE_RATE: int = 8000
@@ -70,6 +77,10 @@ class Settings(BaseSettings):
     APP_HOST: str = "0.0.0.0"
     APP_PORT: int = 8000
     DEBUG: bool = False
+    # Set true ONLY when deployed behind a trusted reverse proxy (Nginx, ALB, Cloudflare)
+    TRUST_PROXY_HEADERS: bool = False
+    # Comma-separated origins for production CORS (e.g. https://railsaathi.in,https://www.railsaathi.in)
+    CORS_ALLOWED_ORIGINS: str = "*"
 
     model_config = SettingsConfigDict(
         env_file=".env",

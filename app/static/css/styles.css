@@ -69,16 +69,44 @@ pre {
 }
 
 .safe-bottom-dock {
-  padding-bottom: max(0.45rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
 }
 
 .dock-item {
   min-width: 60px;
-  min-height: 44px;
+  min-height: 46px;
+  border-radius: 9999px;
 }
 
 @media (min-width: 640px) {
   .dock-item {
     min-width: 72px;
+  }
+}
+
+@keyframes rail-ai-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.rail-ai-orb-wrap {
+  position: relative;
+  padding: 3px;
+  border-radius: 9999px;
+}
+
+.rail-ai-orb-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: conic-gradient(from 0deg, #38bdf8, #6366f1, #a855f7, #ec4899, #38bdf8);
+  animation: rail-ai-spin 4s linear infinite;
+  opacity: 0.9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rail-ai-orb-ring {
+    animation: none;
   }
 }

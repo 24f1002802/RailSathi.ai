@@ -1,5 +1,7 @@
 /* app.js — Normal View Router, Shared SVG Icons, Top-Bottom Active Sync, and App Initialization */
 
+let returnToContactUs = false;
+
 function renderAllSharedIcons() {
   document.querySelectorAll('[data-view-icon]').forEach((el) => {
     const key = el.dataset.viewIcon;
@@ -33,28 +35,21 @@ function updateNavAndDockHighlights(activePage) {
     if (utilSub) utilSub.textContent = meta.subtitle;
   }
 
+  const isContactContext = activePage === 'support-bot'
+    || (['utility', 'share-complaint'].includes(activePage) && returnToContactUs);
   const dockActiveMap = [
-    ['dock-search-btn', ['home', 'results', 'train'].includes(activePage)],
+    ['dock-home-btn', ['home', 'results', 'train', 'voice-chat'].includes(activePage) || (['utility', 'share-complaint'].includes(activePage) && !returnToContactUs)],
     ['dock-book-btn', activePage === 'booking'],
-    ['dock-voice-btn', activePage === 'voice-chat'],
-    ['dock-hotel-btn', activePage === 'utility' && currentUtilityTab === 'hotel'],
-    ['dock-hospital-btn', activePage === 'utility' && currentUtilityTab === 'hospital'],
-    ['dock-food-btn', activePage === 'utility' && currentUtilityTab === 'food'],
-    ['dock-share-btn', activePage === 'share-complaint'],
-    ['dock-support-bot-btn', activePage === 'support-bot'],
-    ['dock-settings-btn', activePage === 'utility' && currentUtilityTab === 'settings'],
+    ['dock-contact-btn', isContactContext],
   ];
 
-  const baseDock = 'dock-item snap-start shrink-0 flex flex-col items-center justify-center gap-0.5 py-1.5 px-2.5 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition';
+  const baseDock = 'dock-item flex flex-col items-center justify-center gap-0.5 py-2 px-3 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition';
   dockActiveMap.forEach(([id, isActive]) => {
     const el = document.getElementById(id);
     if (!el) return;
     if (isActive) {
-      el.className = `${baseDock} bg-sky-600 text-white shadow-md shadow-sky-600/25`;
+      el.className = `${baseDock} bg-gradient-to-r from-sky-600 to-indigo-600 text-white shadow-lg shadow-sky-600/25`;
       el.setAttribute('aria-current', 'page');
-      if (typeof el.scrollIntoView === 'function') {
-        el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
-      }
     } else {
       el.className = `${baseDock} hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200`;
       el.removeAttribute('aria-current');
@@ -62,12 +57,62 @@ function updateNavAndDockHighlights(activePage) {
   });
 }
 
+function toggleRailAiDrawer() {
+  const drawer = document.getElementById('rail-ai-drawer');
+  const toggleBtn = document.getElementById('rail-ai-toggle-btn');
+  const iconEl = document.getElementById('rail-ai-icon');
+  if (!drawer) return;
+  const willOpen = drawer.classList.contains('hidden');
+  drawer.classList.toggle('hidden', !willOpen);
+  if (toggleBtn) toggleBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+  if (iconEl) iconEl.textContent = willOpen ? '✕' : '🎤';
+  if (willOpen) {
+    const limitReached = typeof currentEntitlement !== 'undefined'
+      && currentEntitlement
+      && currentEntitlement.plan !== 'pro'
+      && !currentEntitlement.ai_voice_allowed;
+    if (typeof updateAuthAndPlanUi === 'function') updateAuthAndPlanUi();
+    if (!limitReached && typeof startRailAiVoice === 'function') {
+      startRailAiVoice();
+    } else if (limitReached) {
+      const pill = document.getElementById('rail-ai-status-pill');
+      if (pill) pill.textContent = 'Limit Reached';
+    }
+  } else if (typeof stopRailAiVoice === 'function') {
+    stopRailAiVoice(true);
+  }
+}
+
+function closeRailAiDrawer() {
+  const drawer = document.getElementById('rail-ai-drawer');
+  const toggleBtn = document.getElementById('rail-ai-toggle-btn');
+  const iconEl = document.getElementById('rail-ai-icon');
+  if (drawer) drawer.classList.add('hidden');
+  if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+  if (iconEl) iconEl.textContent = '🎤';
+  if (typeof stopRailAiVoice === 'function') stopRailAiVoice(true);
+}
+
+document.addEventListener('click', (e) => {
+  const corner = document.getElementById('rail-ai-corner');
+  const drawer = document.getElementById('rail-ai-drawer');
+  if (corner && drawer && !drawer.classList.contains('hidden') && !corner.contains(e.target)) {
+    closeRailAiDrawer();
+  }
+});
+
 function showPage(pageName, { pushHash = true } = {}) {
   const target = PAGES.includes(pageName) ? pageName : 'home';
   if (CORE_PAGES.includes(currentPage) && !CORE_PAGES.includes(target)) {
     previousCorePage = currentPage;
   }
+  if (currentPage === 'support-bot' && (target === 'utility' || target === 'share-complaint')) {
+    returnToContactUs = true;
+  } else if (target !== 'utility' && target !== 'share-complaint') {
+    returnToContactUs = false;
+  }
   currentPage = target;
+  closeRailAiDrawer();
 
   Object.entries(PAGE_ELEMENT_IDS).forEach(([pageKey, elId]) => {
     const el = document.getElementById(elId);
@@ -83,6 +128,9 @@ function showPage(pageName, { pushHash = true } = {}) {
     if (chk) chk.checked = false;
   }
 
+  if (target === 'home' && typeof renderHomeRecentTrains === 'function') {
+    renderHomeRecentTrains();
+  }
   if (target === 'train' && leafletInstances.td) {
     setTimeout(() => leafletInstances.td.invalidateSize(), 150);
   }
@@ -100,6 +148,11 @@ function showPage(pageName, { pushHash = true } = {}) {
 }
 
 function returnFromPanelPage() {
+  if (returnToContactUs && typeof openSupportBotModal === 'function') {
+    returnToContactUs = false;
+    openSupportBotModal();
+    return;
+  }
   const dest = CORE_PAGES.includes(previousCorePage) ? previousCorePage : 'home';
   navigateTo(dest);
 }
@@ -127,6 +180,45 @@ window.addEventListener('hashchange', () => {
   }
 });
 
+function renderHomeRecentTrains() {
+  const listEl = document.getElementById('home-recent-trains-list');
+  const clearBtn = document.getElementById('home-recent-clear-btn');
+  if (!listEl) return;
+
+  const recents = (typeof getRecent === 'function' ? getRecent(RECENT_TRAINS_KEY) : []).slice(0, 5);
+  if (clearBtn) clearBtn.classList.toggle('hidden', recents.length === 0);
+
+  if (!recents.length) {
+    listEl.innerHTML = '<div class="col-span-full text-xs text-slate-500 dark:text-slate-400 py-1">No recent train searches yet — search a train above to see your last 5 trains here.</div>';
+    return;
+  }
+
+  listEl.innerHTML = recents.map((item) => {
+    const route = item.source_code && item.destination_code
+      ? `${item.source_code} → ${item.destination_code}`
+      : (item.target_station ? `Station: ${item.target_station}` : 'Live GPS & Route');
+    const stCode = item.target_station || '';
+    return `
+      <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:border-sky-500/60 transition flex flex-col justify-between gap-2">
+        <button type="button" onclick="openTrainDetailPage('${escapeHtml(item.train_number)}', '${escapeHtml(stCode)}', { fromResults: false })"
+          class="text-left min-w-0 space-y-0.5 focus:outline-none">
+          <div class="flex items-center gap-1.5">
+            <span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 font-mono text-[11px] font-bold">${escapeHtml(item.train_number)}</span>
+            <span class="text-[10px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(route)}</span>
+          </div>
+          <div class="font-bold text-slate-900 dark:text-white truncate">${escapeHtml(item.train_name || `Train ${item.train_number}`)}</div>
+        </button>
+        <div class="flex items-center justify-between gap-1.5 pt-1 border-t border-slate-200/70 dark:border-slate-800/70">
+          <button type="button" onclick="openTrainDetailPage('${escapeHtml(item.train_number)}', '${escapeHtml(stCode)}', { fromResults: false })"
+            class="text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline">Track →</button>
+          <button type="button" onclick="openTicketBookingModal({ train_number: '${escapeHtml(item.train_number)}', train_name: ${escapeHtml(JSON.stringify(item.train_name || ''))}, from_station: '${escapeHtml(item.source_code || '')}', to_station: '${escapeHtml(item.target_station || item.destination_code || '')}' })"
+            class="px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold">🎫 Book</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const audioPlayer = document.getElementById('sarvam-audio-player');
   const waveform = document.getElementById('waveform');
@@ -146,8 +238,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   renderAllSharedIcons();
   initAutocompletes();
+  renderHomeRecentTrains();
   applyTheme(currentThemeMode);
   if (typeof setAppLanguage === 'function') setAppLanguage(currentAppLang);
   refreshEntitlement();
+  if (typeof preloadGoogleAuthConfig === 'function') preloadGoogleAuthConfig();
+  if (typeof initPwaAndOfflineHandlers === 'function') initPwaAndOfflineHandlers();
+  if (typeof updateWakeAlarmIndicators === 'function') updateWakeAlarmIndicators();
+  if (typeof ensureWakeAlarmTicker === 'function') ensureWakeAlarmTicker();
   showPage((window.location.hash || '').replace(/^#\/?/, '') || 'home', { pushHash: false });
 });

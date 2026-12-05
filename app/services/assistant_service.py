@@ -82,20 +82,6 @@ class AssistantService:
         return await self.handle_text_query(text_req)
 
     _NUMERIC_FAST_PATH_RE = re.compile(r"^\s*(\d{4,5})(?:\s+([A-Za-z]{2,5}))?\s*$")
-    _FOOD_CATALOG_KEYWORDS = (
-        ("thali", "Deluxe Veg Rail Thali", "thali", 140),
-        ("biryani", "Hyderabadi Veg Dum Biryani + Raita", "biryani", 165),
-        ("dosa", "South Indian Masala Dosa & Sambar", "masala-dosa", 95),
-        ("chai", "2x Hot Samosa + Masala Chai Flask", "chai-samosa", 60),
-        ("samosa", "2x Hot Samosa + Masala Chai Flask", "chai-samosa", 60),
-        ("tea", "2x Hot Samosa + Masala Chai Flask", "chai-samosa", 60),
-        ("paneer", "Paneer Butter Masala + 3 Butter Roti", "paneer-combo", 185),
-        ("water", "Rail Neer 1L + Sandwich Combo", "water-snack", 75),
-        ("sandwich", "Rail Neer 1L + Sandwich Combo", "water-snack", 75),
-        ("food", "Deluxe Veg Rail Thali", "thali", 140),
-        ("khana", "Deluxe Veg Rail Thali", "thali", 140),
-        ("meal", "Deluxe Veg Rail Thali", "thali", 140),
-    )
 
     @classmethod
     def _try_numeric_fast_path(cls, text: str) -> Optional[ParsedTrainIntent]:
@@ -115,47 +101,21 @@ class AssistantService:
 
     @classmethod
     def _try_action_fast_path(cls, text: str, session_ctx: Any) -> Optional[ParsedTrainIntent]:
-        """Fast-path deterministic voice commands for ticket booking and food ordering."""
+        """Fast-path deterministic voice commands for ticket booking."""
         raw = (text or "").strip()
         lower = raw.lower()
 
-        is_food = ("order" in lower or "mangwa" in lower or "khana" in lower) and any(
-            kw in lower for kw, _, _, _ in cls._FOOD_CATALOG_KEYWORDS
-        )
         is_book = any(p in lower for p in ("book ticket", "ticket book", "book a ticket", "book train", "reserve seat"))
 
-        if not is_food and not is_book:
+        if not is_book:
             return None
 
-        is_hinglish = any(w in lower for w in ("mujhe", "karna", "chahiye", "se", "ko", "mangwa", "khana", "kal", "aaj"))
+        is_hinglish = any(w in lower for w in ("mujhe", "karna", "chahiye", "se", "ko", "kal", "aaj"))
         detected_lang = "hinglish" if is_hinglish else "en"
         tts_lang = "hi-IN" if is_hinglish else "en-IN"
 
         train_match = re.search(r"\b(\d{4,5})\b", raw)
         train_num = train_match.group(1) if train_match else getattr(session_ctx, "last_train_number", None)
-
-        if is_food:
-            matched_food_name = "Deluxe Veg Rail Thali"
-            for kw, label, _, _ in cls._FOOD_CATALOG_KEYWORDS:
-                if kw in lower:
-                    matched_food_name = label
-                    break
-            qty_match = re.search(r"\b(\d{1,2})\s*(?:x|plate|plates|veg|masala|hot|paneer|rail|thali|biryani|dosa|chai|samosa|water|sandwich)", lower)
-            qty = max(1, min(20, int(qty_match.group(1)))) if qty_match else 1
-            at_match = re.search(r"\b(?:at|station|par)\s+([A-Za-z][A-Za-z\s]{1,25}?)(?=\s+(?:on|in|for|coach|seat|\d{4,5})|$)", raw, re.IGNORECASE)
-            station = at_match.group(1).strip() if at_match else getattr(session_ctx, "last_target_station", None)
-            coach_match = re.search(r"\b(?:coach|seat)\s*([A-Za-z0-9\-/ ]{1,12})", raw, re.IGNORECASE)
-            coach_seat = coach_match.group(1).strip() if coach_match else None
-            return ParsedTrainIntent(
-                intent="order_food",
-                train_number=train_num,
-                target_station=station,
-                food_item=matched_food_name,
-                food_quantity=qty,
-                coach_seat=coach_seat,
-                detected_language=detected_lang,
-                tts_language_code=tts_lang,
-            )
 
         # Ticket booking extraction
         route_match = re.search(
@@ -199,7 +159,7 @@ class AssistantService:
         )
 
     def _build_action_payload(self, parsed_intent: ParsedTrainIntent) -> tuple[Optional[str], Optional[Dict[str, Any]]]:
-        """Construct structured UI confirmation payload for voice booking / food ordering."""
+        """Construct structured UI confirmation payload for voice ticket booking."""
         if parsed_intent.intent == "book_ticket":
             return (
                 "book_ticket",
@@ -213,30 +173,6 @@ class AssistantService:
                     "passenger_name": parsed_intent.passenger_name or "",
                 },
             )
-        if parsed_intent.intent == "order_food":
-            item_name = (parsed_intent.food_item or "Deluxe Veg Rail Thali").strip()
-            item_id = "thali"
-            unit_price = 140
-            for kw, label, fid, price in self._FOOD_CATALOG_KEYWORDS:
-                if kw in item_name.lower():
-                    item_id = fid
-                    item_name = label
-                    unit_price = price
-                    break
-            qty = max(1, int(parsed_intent.food_quantity or 1))
-            return (
-                "order_food",
-                {
-                    "item_id": item_id,
-                    "item_name": item_name,
-                    "quantity": qty,
-                    "unit_price": unit_price,
-                    "total_price": unit_price * qty,
-                    "station": parsed_intent.target_station or "",
-                    "train_number": parsed_intent.train_number or "",
-                    "coach_seat": parsed_intent.coach_seat or "",
-                },
-            )
         return None, None
 
     async def handle_text_query(self, request: AssistantQueryRequest) -> AssistantQueryResponse:
@@ -244,7 +180,7 @@ class AssistantService:
         session_id = (request.session_id or "").strip() or uuid4().hex
         session_ctx = self.session_store.get_or_create(session_id)
 
-        # 1. Fast-path bare numeric queries & clear booking/food voice actions; otherwise use Gemini NLU
+        # 1. Fast-path bare numeric queries & clear booking voice actions; otherwise use Gemini NLU
         fast_intent = self._try_numeric_fast_path(request.text) or self._try_action_fast_path(request.text, session_ctx)
         used_fast_path = fast_intent is not None
         parsed_intent = (
@@ -317,7 +253,7 @@ class AssistantService:
                 )
                 railway_error_msg = exc.message
 
-        # 2D. Voice Booking / Food Order Action Payload
+        # 2D. Voice Booking Action Payload
         action_type, action_data = self._build_action_payload(parsed_intent)
 
         # 3. Generate natural spoken reply grounded strictly in verified RailRadar data
@@ -345,26 +281,6 @@ class AssistantService:
             reply_text = booking_templates.get(
                 tts_language,
                 f"I have prepared your {action_data['travel_class']} ticket booking for {t_label}{route_label}. Please review and confirm your booking on screen.",
-            )
-        elif action_type == "order_food" and action_data is not None:
-            st_label = f" at {action_data['station']}" if action_data.get("station") else ""
-            qty = action_data["quantity"]
-            item_name = action_data["item_name"]
-            food_templates = {
-                "hi-IN": f"मैंने {qty} {item_name}{st_label} के लिए ऑर्डर तैयार कर दिया है। कृपया कन्फर्म करने से पहले विवरण जांच लें।",
-                "bn-IN": f"আমি {qty}টি {item_name}{st_label}-এর জন্য অর্ডার তৈরি করেছি। অনুগ্রহ করে কনফার্ম করার আগে বিস্তারিত দেখে নিন।",
-                "ta-IN": f"{qty} {item_name}{st_label} ஆர்டர் தயாராக உள்ளது. உறுதிப்படுத்தும் முன் விவரங்களைச் சரிபார்க்கவும்.",
-                "te-IN": f"{qty} {item_name}{st_label} ఆర్డర్ సిద్ధంగా ఉంది. కన్ఫర్మ్ చేసే ముందు వివరాలను తనిఖీ చేయండి.",
-                "mr-IN": f"मी {qty} {item_name}{st_label} साठी ऑर्डर तयार केली आहे. कृपया कन्फर्म करण्यापूर्वी तपशील तपासा.",
-                "gu-IN": f"મેં {qty} {item_name}{st_label} માટે ઓર્ડર તૈયાર કર્યો છે. કૃપા કરીને કન્ફર્મ કરતા પહેલા વિગતો તપાસો.",
-                "kn-IN": f"{qty} {item_name}{st_label} ಗಾಗಿ ಆರ್ಡರ್ ಸಿದ್ಧವಾಗಿದೆ. ದೃಢೀಕರಿಸುವ ಮೊದಲು ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.",
-                "ml-IN": f"{qty} {item_name}{st_label} ഓർഡർ തയ്യാറാണ്. സ്ഥിരീകരിക്കുന്നതിന് മുമ്പ് വിശദാംശങ്ങൾ പരിശോധിക്കുക.",
-                "pa-IN": f"ਮੈਂ {qty} {item_name}{st_label} ਲਈ ਆਰਡਰ ਤਿਆਰ ਕਰ ਦਿੱਤਾ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਪੁਸ਼ਟੀ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਵੇਰਵੇ ਜਾਂਚ ਲਓ।",
-                "od-IN": f"ମୁଁ {qty} {item_name}{st_label} ପାଇଁ ଅର୍ଡର ପ୍ରସ୍ତୁତ କରିଛି। କନଫର୍ମ କରିବା ପୂର୍ବରୁ ଦୟାକରି ବିବରଣୀ ଯାଞ୍ଚ କରନ୍ତୁ।",
-            }
-            reply_text = food_templates.get(
-                tts_language,
-                f"I have prepared your order for {qty} {item_name}{st_label}. Please review the summary and confirm your order.",
             )
         elif used_fast_path and train_data is not None and (not request.language_override or request.language_override == "en-IN"):
             reply_text = (

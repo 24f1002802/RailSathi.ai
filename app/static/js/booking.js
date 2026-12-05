@@ -18,10 +18,88 @@ const CLASS_COACH_PREFIX = {
   '1A': 'H',
 };
 
+let ticketHistoryTab = 'booked';
+const ticketLiveStatusCache = new Map(); // trainKey -> { fetchedAt, data, error }
+const TICKET_LIVE_TTL_MS = 60000;
+
+function _extractStationCode(text) {
+  if (!text) return '';
+  const raw = String(text).trim();
+  const paren = raw.match(/\(([A-Za-z]{2,5})\)/);
+  if (paren) return paren[1].toUpperCase();
+  if (/^[A-Za-z]{2,5}$/.test(raw)) return raw.toUpperCase();
+  return '';
+}
+
+function _buildTrainPrefill(td) {
+  if (!td) return {};
+  return {
+    train_number: td.train_number,
+    train_name: td.train_name,
+    from_station: td.journey_overview?.origin_station_name
+      ? `${td.journey_overview.origin_station_name} (${td.journey_overview.origin_station_code || ''})`
+      : '',
+    to_station: td.target_station
+      ? `${td.target_station.station_name} (${td.target_station.station_code})`
+      : (td.journey_overview?.destination_station_name
+        ? `${td.journey_overview.destination_station_name} (${td.journey_overview.destination_station_code || ''})`
+        : ''),
+  };
+}
+
+function bookCurrentSearchedTrain() {
+  openTicketBookingModal(_buildTrainPrefill(currentTrainPageData));
+}
+
+function bookCurrentVoiceTrain() {
+  openTicketBookingModal(_buildTrainPrefill(currentVoiceTrainData));
+}
+
+function openMyTicketsView(tab = 'booked') {
+  const view = document.getElementById('booking-modal');
+  if (!view) return;
+  showPage('booking', { pushHash: false });
+
+  const subEl = document.getElementById('bk-header-subtitle');
+  const titleEl = document.getElementById('bk-header-title');
+  if (subEl) subEl.textContent = 'My Tickets';
+  if (titleEl) titleEl.textContent = '🎫 Booked & Ticket History';
+
+  document.getElementById('bk-booking-flow')?.classList.add('hidden');
+  document.getElementById('bk-tickets-history-panel')?.classList.remove('hidden');
+  setTicketHistoryTab(tab === 'history' ? 'history' : 'booked');
+  autoFetchBookedTicketsStatus(false);
+}
+
+function setTicketHistoryTab(tab) {
+  ticketHistoryTab = tab === 'history' ? 'history' : 'booked';
+  const bookedBtn = document.getElementById('bk-tab-booked');
+  const historyBtn = document.getElementById('bk-tab-history');
+  if (bookedBtn) {
+    bookedBtn.className = ticketHistoryTab === 'booked'
+      ? 'px-4 py-1.5 rounded-lg font-bold bg-emerald-600 text-white shadow-sm transition'
+      : 'px-4 py-1.5 rounded-lg font-semibold text-slate-600 dark:text-slate-300 transition';
+  }
+  if (historyBtn) {
+    historyBtn.className = ticketHistoryTab === 'history'
+      ? 'px-4 py-1.5 rounded-lg font-bold bg-sky-600 text-white shadow-sm transition'
+      : 'px-4 py-1.5 rounded-lg font-semibold text-slate-600 dark:text-slate-300 transition';
+  }
+  renderBookedTicketsList();
+}
+
 function openTicketBookingModal(prefill = {}) {
   const view = document.getElementById('booking-modal');
   if (!view) return;
   showPage('booking', { pushHash: false });
+
+  const subEl = document.getElementById('bk-header-subtitle');
+  const titleEl = document.getElementById('bk-header-title');
+  if (subEl) subEl.textContent = 'Express Ticket Booking';
+  if (titleEl) titleEl.textContent = '🎫 Book Selected Train Ticket';
+
+  document.getElementById('bk-booking-flow')?.classList.remove('hidden');
+  document.getElementById('bk-tickets-history-panel')?.classList.add('hidden');
 
   const td = currentTrainPageData || currentVoiceTrainData;
   const fromEl = document.getElementById('bk-from-input');
@@ -122,105 +200,280 @@ function backToEditBooking() {
   document.getElementById('bk-form-step').classList.remove('hidden');
 }
 
+const IRCTC_BOOKING_URL = 'https://www.irctc.co.in/nget/train-search';
+
+function proceedToIrctcBooking() {
+  confirmTicketBooking();
+}
+
 function confirmTicketBooking() {
   const fromSt = (document.getElementById('bk-from-input')?.value || '').trim();
   const toSt = (document.getElementById('bk-to-input')?.value || '').trim();
   const trainVal = (document.getElementById('bk-train-input')?.value || '').trim();
   const dateVal = (document.getElementById('bk-date-input')?.value || '').trim();
   const cls = document.getElementById('bk-class-select')?.value || '3A';
-  const paxName = (document.getElementById('bk-pax-name')?.value || '').trim();
+  const paxName = (document.getElementById('bk-pax-name')?.value || '').trim() || 'Passenger';
   const paxAge = (document.getElementById('bk-pax-age')?.value || '').trim();
   const phone = (document.getElementById('bk-pax-phone')?.value || '').trim();
   const berth = document.getElementById('bk-berth-select')?.value || 'Lower';
   const paxCount = Math.max(1, Math.min(6, parseInt(document.getElementById('bk-pax-count')?.value || '1', 10) || 1));
 
+  if (!fromSt || !toSt || !trainVal) {
+    alert('Please select or enter From Station, To Station, and Train before opening IRCTC.');
+    return;
+  }
+
   const trainNumMatch = trainVal.match(/\b(\d{4,5})\b/);
   const trainNumber = trainNumMatch ? trainNumMatch[1] : trainVal;
-  const coachPrefix = CLASS_COACH_PREFIX[cls] || 'B';
-  const coach = `${coachPrefix}${Math.floor(1 + Math.random() * 5)}`;
-  const seat = `${Math.floor(1 + Math.random() * 64)}`;
-  const pnr = `241${Math.floor(1000000 + Math.random() * 8999999)}`;
+  const refId = `IRCTC-${Math.floor(100000 + Math.random() * 899999)}`;
   const fare = (CLASS_FARES_INR[cls] || 1150) * paxCount;
 
+  const summaryText = `Train: ${trainVal} | From: ${fromSt} | To: ${toSt} | Date: ${dateVal || 'Flexible'} | Class: ${cls} (${berth}) | Passengers: ${paxCount}`;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(summaryText).catch(() => {});
+    }
+  } catch (e) {}
+
+  window.open(IRCTC_BOOKING_URL, '_blank', 'noopener,noreferrer');
+
   const ticket = {
-    pnr,
+    pnr: refId,
     trainNumber,
     trainDisplay: trainVal,
     fromStation: fromSt,
     toStation: toSt,
-    travelDate: dateVal,
+    travelDate: dateVal || resolvePresetDate('today'),
     travelClass: cls,
     berth,
-    coach,
-    seat,
-    coachSeat: `${coach} / ${seat}`,
+    coach: 'IRCTC',
+    seat: cls,
+    coachSeat: `IRCTC (${cls})`,
     passengerName: paxName,
     passengerAge: paxAge,
     passengerCount: paxCount,
     phone,
     fare,
-    status: 'CNF',
+    status: 'IRCTC',
     bookedAt: new Date().toISOString(),
   };
 
   saveBookedTicket(ticket);
 
-  document.getElementById('bk-confirm-step').classList.add('hidden');
+  document.getElementById('bk-form-step')?.classList.add('hidden');
+  document.getElementById('bk-confirm-step')?.classList.add('hidden');
   const successBox = document.getElementById('bk-success-box');
   successBox.classList.remove('hidden');
   successBox.innerHTML = `
-    <div class="space-y-2">
-      <div class="font-bold text-emerald-700 dark:text-emerald-300">✅ Ticket Confirmed! PNR: <span class="font-mono">${escapeHtml(pnr)}</span></div>
+    <div class="space-y-2.5">
+      <div class="font-bold text-emerald-700 dark:text-emerald-300">🎫 Redirected to Official IRCTC Portal &amp; Saved to Your Tickets</div>
       <div class="text-xs text-slate-700 dark:text-slate-200">
-        ${escapeHtml(trainVal)} • ${escapeHtml(fromSt)} → ${escapeHtml(toSt)} (${escapeHtml(dateVal)})<br>
-        Coach/Seat: <strong>${escapeHtml(ticket.coachSeat)}</strong> (${escapeHtml(cls)}) • Passenger: <strong>${escapeHtml(paxName)}</strong>
+        ${escapeHtml(trainVal)} • ${escapeHtml(fromSt)} → ${escapeHtml(toSt)} (${escapeHtml(ticket.travelDate)})<br>
+        Class: <strong>${escapeHtml(cls)}</strong> (${escapeHtml(berth)}) • Trip summary copied to clipboard for quick reference.
       </div>
       <div class="flex flex-wrap gap-2 pt-1">
-        <button type="button" onclick="closeTicketBookingModal(); openUtilityModal('food');"
-          class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">
-          🍱 Order Food (Auto-fills from Ticket)
-        </button>
-        <button type="button" onclick="document.getElementById('bk-success-box').classList.add('hidden'); document.getElementById('bk-form-step').classList.remove('hidden');"
+        <a href="${IRCTC_BOOKING_URL}" target="_blank" rel="noopener noreferrer"
+          class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1">
+          Open IRCTC Website ↗
+        </a>
+        <button type="button" onclick="openTicketBookingModal()"
           class="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-white text-xs font-semibold">
-          Book Another
+          Book Another Train
         </button>
       </div>
     </div>
   `;
 
+  // Automatically reveal Booked & Ticket History below confirmation + auto-fetch live status
+  const subEl = document.getElementById('bk-header-subtitle');
+  const titleEl = document.getElementById('bk-header-title');
+  if (subEl) subEl.textContent = 'My Tickets & Booking';
+  if (titleEl) titleEl.textContent = '🎫 Booked & Ticket History';
+  document.getElementById('bk-tickets-history-panel')?.classList.remove('hidden');
+  setTicketHistoryTab('booked');
+  autoFetchBookedTicketsStatus(false);
+}
+
+function _isHistoryTicket(ticket) {
+  if (!ticket) return false;
+  if (ticket.status === 'CANCELLED' || ticket.status === 'COMPLETED') return true;
+  const todayIso = resolvePresetDate('today');
+  return Boolean(ticket.travelDate && todayIso && ticket.travelDate < todayIso);
+}
+
+function promptConfirmIrctcPnr(oldRef) {
+  const newPnr = window.prompt('Enter your 10-digit IRCTC PNR number (leave blank to mark Confirmed):', /^\d{10}$/.test(oldRef) ? oldRef : '');
+  if (newPnr === null) return;
+  const cleanedPnr = newPnr.trim();
+  const coachSeat = window.prompt('Enter Coach / Seat (optional, e.g. B2 / 34):', '');
+  const patch = { status: 'CNF', confirmedAt: new Date().toISOString() };
+  if (/^\d{10}$/.test(cleanedPnr)) patch.pnr = cleanedPnr;
+  if (coachSeat && coachSeat.trim()) patch.coachSeat = coachSeat.trim();
+  updateBookedTicket(oldRef, patch);
   renderBookedTicketsList();
+}
+
+async function autoFetchBookedTicketsStatus(force = false) {
+  const tickets = getBookedTickets().filter((t) => !_isHistoryTicket(t) && /^\d{4,5}$/.test(String(t.trainNumber || '')));
+  if (!tickets.length) return;
+
+  const btn = document.getElementById('bk-autofetch-btn');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '◌ Fetching...';
+  }
+
+  try {
+    const uniqueTargets = new Map();
+    tickets.forEach((t) => {
+      const toCode = _extractStationCode(t.toStation);
+      const cacheKey = `${t.trainNumber}:${toCode}`;
+      if (!uniqueTargets.has(cacheKey)) {
+        uniqueTargets.set(cacheKey, { trainNumber: t.trainNumber, toCode });
+      }
+    });
+
+    await Promise.all(Array.from(uniqueTargets.entries()).map(async ([cacheKey, { trainNumber, toCode }]) => {
+      const existing = ticketLiveStatusCache.get(cacheKey);
+      if (!force && existing && (Date.now() - existing.fetchedAt) < TICKET_LIVE_TTL_MS) {
+        return;
+      }
+      try {
+        const q = toCode ? `?station=${encodeURIComponent(toCode)}` : '';
+        const res = await fetch(`/api/trains/${encodeURIComponent(trainNumber)}/live${q}`);
+        const data = await res.json();
+        if (!res.ok) {
+          ticketLiveStatusCache.set(cacheKey, {
+            fetchedAt: Date.now(),
+            data: null,
+            error: data.error || `Status HTTP ${res.status}`,
+          });
+        } else {
+          ticketLiveStatusCache.set(cacheKey, { fetchedAt: Date.now(), data, error: null });
+        }
+      } catch (err) {
+        ticketLiveStatusCache.set(cacheKey, { fetchedAt: Date.now(), data: null, error: 'Offline / network unavailable' });
+      }
+    }));
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '↻ Auto-Fetch Live';
+    }
+    renderBookedTicketsList();
+  }
+}
+
+function _formatTicketLiveBadge(t) {
+  if (!/^\d{4,5}$/.test(String(t.trainNumber || ''))) return '';
+  const toCode = _extractStationCode(t.toStation);
+  const entry = ticketLiveStatusCache.get(`${t.trainNumber}:${toCode}`);
+  if (!entry) {
+    return '<div class="text-[11px] text-slate-400 mt-1">⏳ Checking live train status...</div>';
+  }
+  if (entry.error || !entry.data) {
+    return `<div class="text-[11px] text-amber-600 dark:text-amber-400 mt-1">📡 ${escapeHtml(entry.error || 'Live status unavailable')}</div>`;
+  }
+  const d = entry.data;
+  const etaPart = d.target_station?.expected_arrival
+    ? ` • ETA ${d.target_station.station_code}: ${d.target_station.expected_arrival}${d.target_station.platform ? ` (PF ${d.target_station.platform})` : ''}`
+    : (d.next_station ? ` • Next: ${d.next_station.station_name}` : '');
+  return `<div class="text-[11px] font-medium text-emerald-700 dark:text-emerald-300 mt-1">🛰️ ${escapeHtml(d.running_status)}${escapeHtml(etaPart)}</div>`;
 }
 
 function renderBookedTicketsList() {
   const container = document.getElementById('bk-saved-tickets');
   if (!container) return;
-  const tickets = getBookedTickets();
-  if (!tickets.length) {
-    container.innerHTML = '<div class="text-xs text-slate-500 py-2">No tickets booked yet on this device.</div>';
+  const allTickets = getBookedTickets();
+  const bookedList = allTickets.filter((t) => !_isHistoryTicket(t));
+  const historyList = allTickets.filter((t) => _isHistoryTicket(t));
+
+  const bookedBtn = document.getElementById('bk-tab-booked');
+  const historyBtn = document.getElementById('bk-tab-history');
+  if (bookedBtn) bookedBtn.textContent = `🎫 Booked (${bookedList.length})`;
+  if (historyBtn) historyBtn.textContent = `🕒 History (${historyList.length})`;
+
+  const filtered = ticketHistoryTab === 'history' ? historyList : bookedList;
+
+  if (!filtered.length) {
+    const emptyMsg = ticketHistoryTab === 'history'
+      ? 'No past or cancelled tickets in your history yet.'
+      : 'No active booked tickets yet. Search any train to select and book on IRCTC.';
+    container.innerHTML = `
+      <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-center space-y-2">
+        <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(emptyMsg)}</p>
+        ${ticketHistoryTab === 'booked' ? '<button type="button" onclick="navigateTo(\'home\')" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold">🔍 Search Trains</button>' : ''}
+      </div>
+    `;
     return;
   }
 
-  container.innerHTML = tickets.map((t) => `
+  container.innerHTML = filtered.map((t) => {
+    const isCancelled = t.status === 'CANCELLED';
+    const isIrctc = t.status === 'IRCTC';
+    const isScanned = t.status === 'SCANNED';
+    const isPast = !isCancelled && _isHistoryTicket(t);
+    const statusLabel = isCancelled ? 'CANCELLED' : (isPast ? 'COMPLETED' : (isIrctc ? 'IRCTC' : (isScanned ? 'SCANNED' : 'CNF')));
+    const statusCls = isCancelled
+      ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+      : isPast
+        ? 'bg-slate-500/15 text-slate-700 dark:text-slate-300'
+        : isIrctc
+          ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+          : isScanned
+            ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+            : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300';
+    const toCode = _extractStationCode(t.toStation);
+    const liveInfoHtml = (!isCancelled && !isPast) ? _formatTicketLiveBadge(t) : '';
+    const refText = /^\d{10}$/.test(String(t.pnr || '')) ? `PNR ${t.pnr}` : (isScanned ? 'Scanned Ticket' : String(t.pnr || ''));
+    const detailExtras = [t.travelDate, t.travelClass, t.coachSeat, t.passengerName].filter(Boolean).map((v) => escapeHtml(v)).join(' • ');
+
+    return `
     <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-      <div class="min-w-0">
+      <div class="min-w-0 flex-1">
         <div class="font-bold text-slate-900 dark:text-white">
-          <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono text-[10px]">CNF</span>
-          PNR ${escapeHtml(t.pnr)} • ${escapeHtml(t.trainDisplay || t.trainNumber)}
+          <span class="px-1.5 py-0.5 rounded ${statusCls} font-mono text-[10px]">${statusLabel}</span>
+          ${escapeHtml(refText)} • ${escapeHtml(t.trainDisplay || t.trainNumber)}
         </div>
         <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-          ${escapeHtml(t.fromStation)} → ${escapeHtml(t.toStation)} (${escapeHtml(t.travelDate)}) • ${escapeHtml(t.coachSeat)} • ${escapeHtml(t.passengerName)}
+          ${escapeHtml(t.fromStation)} → ${escapeHtml(t.toStation)}${detailExtras ? ` (${detailExtras})` : ''}
         </div>
+        ${liveInfoHtml}
       </div>
-      <div class="flex items-center gap-1.5">
-        <button type="button" onclick="closeTicketBookingModal(); openUtilityModal('food');"
-          class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold">
-          🍱 Order Food
-        </button>
-        <button type="button" onclick="removeBookedTicket('${escapeHtml(t.pnr)}'); renderBookedTicketsList();"
+      <div class="flex flex-wrap items-center gap-1.5">
+        ${!isCancelled && !isPast ? `
+        ${/^\d{4,5}$/.test(String(t.trainNumber || '')) ? `<button type="button" onclick="openTrainDetailPage('${escapeHtml(t.trainNumber)}', '${escapeHtml(toCode)}')" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 text-[11px] font-semibold">Live Map</button><button type="button" onclick="toggleTicketWakeAlarm('${escapeHtml(t.trainNumber)}', '${escapeHtml(toCode || t.toStation)}')" class="px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 border border-rose-500/30 text-[11px] font-semibold">${typeof currentEntitlement !== 'undefined' && currentEntitlement?.plan === 'pro' ? '⏰ Alarm' : '⏰ Alarm PRO'}</button>` : ''}
+        ${isIrctc ? `<button type="button" onclick="promptConfirmIrctcPnr('${escapeHtml(t.pnr)}')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 border border-amber-500/30 text-[11px] font-semibold">Add PNR</button>` : ''}
+        <a href="${IRCTC_BOOKING_URL}" target="_blank" rel="noopener noreferrer"
+          class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold">
+          IRCTC ↗
+        </a>
+        <button type="button" onclick="cancelBookedTicket('${escapeHtml(t.pnr)}'); renderBookedTicketsList();"
           class="px-2 py-1 rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[11px] font-semibold">
           Cancel
         </button>
+        ` : `
+        <button type="button" onclick="removeBookedTicket('${escapeHtml(t.pnr)}'); renderBookedTicketsList();"
+          class="px-2 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-semibold">
+          Remove
+        </button>
+        `}
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 }
+
+window.addEventListener('focus', () => {
+  if (typeof currentPage !== 'undefined' && currentPage === 'booking') {
+    renderBookedTicketsList();
+    autoFetchBookedTicketsStatus(false);
+  }
+});
+
+window.addEventListener('storage', (e) => {
+  if (e.key === BOOKED_TICKETS_KEY && typeof currentPage !== 'undefined' && currentPage === 'booking') {
+    renderBookedTicketsList();
+    autoFetchBookedTicketsStatus(false);
+  }
+});

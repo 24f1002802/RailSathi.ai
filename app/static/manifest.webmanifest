@@ -1,0 +1,9 @@
+{
+  "name": "RailSaathi — Live Train & Voice AI",
+  "short_name": "RailSaathi",
+  "start_url": "/ui",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#0284c7",
+  "description": "Voice-first Indian Railways live GPS tracking, ticket scan, wake-up alarms, and offline schedule fallback."
+}

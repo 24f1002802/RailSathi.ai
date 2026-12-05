@@ -1,11 +1,13 @@
 """FastAPI route endpoints for RailSaathi."""
 
+import logging
+import re
 from datetime import datetime, timezone
 from pathlib import Path as FilePath
 from typing import List, Optional
 
 import httpx
-from fastapi import APIRouter, Depends, File, Form, Header, Path, Query, Request, Response, UploadFile, WebSocket
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Path, Query, Request, Response, UploadFile, WebSocket
 from fastapi.responses import FileResponse
 
 from app.config import Settings, get_settings
@@ -20,8 +22,13 @@ from app.models.assistant import (
 from app.models.auth import (
     AuthResponse,
     CheckoutRequest,
+    CreateOrderRequest,
     EntitlementStatus,
+    GoogleAuthConfigResponse,
+    GoogleAuthRequest,
     LoginRequest,
+    PaymentConfigResponse,
+    PaymentOrderResponse,
     RegisterRequest,
     SubscriptionPlanInfo,
     UserProfile,
@@ -29,7 +36,10 @@ from app.models.auth import (
 from app.models.common import WelcomeResponse
 from app.models.health import HealthResponse
 from app.models.train import (
+    CoachPulseReportRequest,
+    CoachPulseResponse,
     LiveTrainResponse,
+    ScannedTicketInfo,
     StationSearchResult,
     TrainsBetweenResponse,
     TrainSearchResult,
@@ -37,8 +47,15 @@ from app.models.train import (
 from app.services.assistant_service import AssistantService
 from app.services.auth_service import AuthService, InvalidCredentialsError, get_auth_service
 from app.services.cache_service import get_railway_cache, get_tts_cache
+from app.services.coach_pulse_service import CoachPulseService, get_coach_pulse_service
 from app.services.exotel_service import ExotelCallSession
-from app.services.railway_service import RailwayService
+from app.services.llm_service import LLMService
+from app.services.railway_service import (
+    InvalidTrainNumberError,
+    RailwayService,
+    RailwayServiceError,
+    TrainNotFoundError,
+)
 from app.services.sarvam_stt_service import SarvamSTTService
 from app.services.sarvam_tts_service import SarvamTTSService
 from app.services.session_service import get_session_store
@@ -52,14 +69,32 @@ def _get_pooled_http_client(request: Request) -> Optional[httpx.AsyncClient]:
     return getattr(request.app.state, "http_client", None)
 
 
+MAX_AUDIO_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+
+
 def _get_client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    cfg = get_settings()
+    forwarded = (
+        request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        if cfg.TRUST_PROXY_HEADERS
+        else ""
+    )
     return forwarded or (request.client.host if request.client else "unknown")
 
 
 def get_auth_svc(settings: Settings = Depends(get_settings)) -> AuthService:
     """Dependency provider for AuthService."""
     return get_auth_service(settings=settings)
+
+
+def get_llm_service(settings: Settings = Depends(get_settings)) -> LLMService:
+    """Dependency provider for Gemini LLMService (NLU & Ticket Vision OCR)."""
+    return LLMService(settings=settings)
+
+
+def get_coach_pulse_svc(settings: Settings = Depends(get_settings)) -> CoachPulseService:
+    """Dependency provider for CoachPulseService."""
+    return get_coach_pulse_service(settings=settings)
 
 
 def get_optional_user(
@@ -173,6 +208,16 @@ async def voice_testing_ui() -> FileResponse:
     return FileResponse(index_file, media_type="text/html")
 
 
+@router.get("/sw.js", include_in_schema=False)
+async def service_worker_js() -> FileResponse:
+    """Serve PWA service worker from root scope for offline tunnel caching."""
+    return FileResponse(
+        STATIC_DIR / "sw.js",
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"},
+    )
+
+
 @router.get(
     "/health",
     response_model=HealthResponse,
@@ -241,6 +286,39 @@ async def login_user(
 
 
 @router.get(
+    "/api/auth/google/config",
+    response_model=GoogleAuthConfigResponse,
+    summary="Get Google Sign-In Config & Account Options",
+)
+async def get_google_auth_config(
+    auth_service: AuthService = Depends(get_auth_svc),
+) -> GoogleAuthConfigResponse:
+    """Return Google OAuth config and (in local dev) available user email accounts."""
+    return GoogleAuthConfigResponse(**auth_service.get_google_auth_config())
+
+
+@router.post(
+    "/api/auth/google",
+    response_model=AuthResponse,
+    summary="Sign In with Google Account",
+)
+async def google_login_user(
+    request: Request,
+    payload: GoogleAuthRequest,
+    auth_service: AuthService = Depends(get_auth_svc),
+) -> AuthResponse:
+    """Authenticate via Google OAuth token or validated Google email + password in dev."""
+    return await auth_service.login_with_google(
+        id_token=payload.id_token,
+        access_token=payload.access_token,
+        email=payload.email,
+        password=payload.password,
+        name=payload.name,
+        http_client=_get_pooled_http_client(request),
+    )
+
+
+@router.get(
     "/api/auth/me",
     response_model=UserProfile,
     summary="Get Current Signed-In Profile",
@@ -278,21 +356,54 @@ async def get_voice_entitlement(
     return auth_service.get_entitlement(user=user, guest_key=_get_client_ip(request))
 
 
+@router.get(
+    "/api/subscriptions/payment-config",
+    response_model=PaymentConfigResponse,
+    summary="Get Subscription Payment Gateway Config & Methods",
+)
+async def get_subscription_payment_config(
+    auth_service: AuthService = Depends(get_auth_svc),
+) -> PaymentConfigResponse:
+    """Return Razorpay configuration readiness and supported payment methods."""
+    return PaymentConfigResponse(**auth_service.get_payment_config())
+
+
+@router.post(
+    "/api/subscriptions/create-order",
+    response_model=PaymentOrderResponse,
+    summary="Create Real Razorpay Payment Order for Pro Plan",
+)
+async def create_subscription_payment_order(
+    request: Request,
+    payload: CreateOrderRequest,
+    user: UserProfile = Depends(get_required_user),
+    auth_service: AuthService = Depends(get_auth_svc),
+) -> PaymentOrderResponse:
+    """Create a Razorpay order for real UPI / Card / NetBanking / Wallet payment."""
+    return await auth_service.create_payment_order(
+        user=user,
+        plan_id=payload.plan_id,
+        payment_method=payload.payment_method,
+        http_client=_get_pooled_http_client(request),
+    )
+
+
 @router.post(
     "/api/subscriptions/checkout",
     response_model=UserProfile,
-    summary="Activate Paid Pro Subscription for AI Voice Chatbot",
+    summary="Verify Real Payment & Activate Pro Subscription",
 )
 async def checkout_subscription(
+    request: Request,
     payload: CheckoutRequest,
     user: UserProfile = Depends(get_required_user),
     auth_service: AuthService = Depends(get_auth_svc),
 ) -> UserProfile:
-    """Activate RailSaathi Pro Monthly or Annual for the signed-in user."""
-    return auth_service.activate_subscription(
+    """Verify real Razorpay payment signature & status and activate RailSaathi Pro."""
+    return await auth_service.verify_and_activate_subscription(
         user_id=user.id,
-        plan_id=payload.plan_id,
-        payment_method=payload.payment_method,
+        payload=payload,
+        http_client=_get_pooled_http_client(request),
     )
 
 
@@ -360,6 +471,8 @@ async def voice_assistant_query(
     guest_ip = _get_client_ip(request)
     auth_service.ensure_ai_voice_allowed(user=user, guest_key=guest_ip)
     audio_bytes = await file.read()
+    if not audio_bytes or len(audio_bytes) > MAX_AUDIO_UPLOAD_BYTES:
+        raise HTTPException(status_code=400, detail="Audio recording must be non-empty and under 10 MB.")
     result = await service.handle_voice_query(
         audio_bytes=audio_bytes,
         filename=file.filename or "recording.webm",
@@ -410,6 +523,8 @@ async def transcribe_voice_stt(
     guest_ip = _get_client_ip(request)
     auth_service.ensure_ai_voice_allowed(user=user, guest_key=guest_ip)
     audio_bytes = await file.read()
+    if not audio_bytes or len(audio_bytes) > MAX_AUDIO_UPLOAD_BYTES:
+        raise HTTPException(status_code=400, detail="Audio file must be non-empty and under 10 MB.")
     transcript, detected_lang, req_id, model_used = await stt_service.transcribe_audio(
         audio_bytes=audio_bytes,
         filename=file.filename or "audio.webm",
@@ -522,6 +637,154 @@ async def trains_between_stations(
     return await service.get_trains_between(from_station, to_station, live=live, metro=metro, date=date)
 
 
+def _station_matches_live_route(station_query: Optional[str], live_train: LiveTrainResponse) -> bool:
+    """Return True if station_query matches any stop code/name on live_train."""
+    if not station_query:
+        return False
+    raw = station_query.strip()
+    paren_match = re.search(r"\(([A-Za-z]{2,5})\)", raw)
+    code_candidates = set()
+    if paren_match:
+        code_candidates.add(paren_match.group(1).upper())
+    if re.fullmatch(r"[A-Za-z]{2,5}", raw):
+        code_candidates.add(raw.upper())
+
+    stopwords = {"jn", "junction", "terminus", "cantt", "central", "road", "city", "town", "station"}
+    cleaned_name = re.sub(r"\([^)]*\)", " ", raw.lower())
+    cleaned_words = [
+        w for w in re.findall(r"[a-z]{3,}", cleaned_name) if w not in stopwords
+    ]
+    cleaned_phrase = " ".join(cleaned_words).strip()
+
+    route_candidates = []
+    for st in live_train.all_stations or []:
+        route_candidates.append(((st.station_code or "").upper(), (st.station_name or "").lower()))
+    if live_train.journey_overview:
+        ov = live_train.journey_overview
+        if ov.origin_station_code or ov.origin_station_name:
+            route_candidates.append(((ov.origin_station_code or "").upper(), (ov.origin_station_name or "").lower()))
+        if ov.destination_station_code or ov.destination_station_name:
+            route_candidates.append(((ov.destination_station_code or "").upper(), (ov.destination_station_name or "").lower()))
+
+    for r_code, r_name in route_candidates:
+        if r_code and r_code in code_candidates:
+            return True
+        if cleaned_phrase and len(cleaned_phrase) >= 3 and r_name:
+            if cleaned_phrase in r_name or r_name in cleaned_phrase:
+                return True
+        if cleaned_words and r_name:
+            r_words = set(re.findall(r"[a-z]{4,}", r_name)) - stopwords
+            if any(w in r_words for w in cleaned_words if len(w) >= 4):
+                return True
+    return False
+
+
+@router.post(
+    "/api/tickets/scan",
+    response_model=ScannedTicketInfo,
+    summary="Scan Physical Ticket or Platform Board Photo (Gemini Vision)",
+    description="Upload a photo of a printed IRCTC ticket or station indicator board to extract and verify train number, stations, and coach/seat.",
+)
+async def scan_ticket_image(
+    file: UploadFile = File(..., description="Ticket or board image (jpeg, png, webp)"),
+    llm_service: LLMService = Depends(get_llm_service),
+    railway_service: RailwayService = Depends(get_railway_service),
+) -> ScannedTicketInfo:
+    """Extract and validate structured train & route info from an uploaded ticket/board image."""
+    content_type = (file.content_type or "image/jpeg").split(";", 1)[0].strip().lower()
+    if not content_type.startswith("image/"):
+        raise HTTPException(status_code=400, detail="Please upload a valid image file (JPEG, PNG, or WEBP).")
+    image_bytes = await file.read()
+    if not image_bytes or len(image_bytes) > 8 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Image must be non-empty and under 8 MB.")
+
+    scanned = LLMService.sanitize_scanned_ticket(
+        await llm_service.extract_ticket_from_image(image_bytes=image_bytes, mime_type=content_type)
+    )
+
+    if not scanned.is_valid_ticket_or_board:
+        raise HTTPException(
+            status_code=422,
+            detail=scanned.rejection_reason
+            or "This image does not look like a legible Indian Railways ticket or station board. Not added to history.",
+        )
+
+    if not scanned.train_number:
+        raise HTTPException(
+            status_code=422,
+            detail=scanned.rejection_reason
+            or "No valid 4 or 5-digit Indian Railways train number was found in this image. Not added to history.",
+        )
+
+    if not scanned.from_station or not scanned.to_station:
+        raise HTTPException(
+            status_code=422,
+            detail="Image does not contain valid From and To railway station details (proper route address required). Not added to history.",
+        )
+
+    if (railway_service.settings.RAILRADAR_API_KEY or "").strip():
+        try:
+            live = await railway_service.get_live_train_status(scanned.train_number)
+            if live.all_stations:
+                from_ok = _station_matches_live_route(scanned.from_station, live)
+                to_ok = _station_matches_live_route(scanned.to_station, live)
+                if not from_ok and not to_ok:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=(
+                            f"Scanned stations ({scanned.from_station} → {scanned.to_station}) do not match "
+                            f"Train {scanned.train_number} ({live.train_name}) on Indian Railways. "
+                            "Wrong or mismatched ticket information was not saved to history."
+                        ),
+                    )
+            scanned.verified_by_railway = True
+            if not scanned.train_name and live.train_name:
+                scanned.train_name = live.train_name
+        except (TrainNotFoundError, InvalidTrainNumberError):
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Train number {scanned.train_number} does not exist in Indian Railways records. "
+                    "Wrong information was not saved to history."
+                ),
+            )
+        except RailwayServiceError as exc:
+            logging.getLogger(__name__).debug("Skipping RailRadar verification on ticket scan: %s", exc.message)
+
+    return scanned
+
+
+@router.get(
+    "/api/trains/{train_number}/coach-pulse",
+    response_model=CoachPulseResponse,
+    summary="Get Live Crowd-Sourced Coach Comfort Pulse",
+)
+async def get_train_coach_pulse(
+    train_number: str = Path(..., description="4 or 5-digit Indian Railways train number"),
+    service: RailwayService = Depends(get_railway_service),
+    pulse_service: CoachPulseService = Depends(get_coach_pulse_svc),
+) -> CoachPulseResponse:
+    """Fetch aggregated passenger comfort reports (crowd, AC, water) for a train."""
+    valid_no = service.validate_train_number(train_number)
+    return pulse_service.get_pulse(valid_no)
+
+
+@router.post(
+    "/api/trains/{train_number}/coach-pulse",
+    response_model=CoachPulseResponse,
+    summary="Submit Live Coach Comfort Pulse Report",
+)
+async def submit_train_coach_pulse(
+    payload: CoachPulseReportRequest,
+    train_number: str = Path(..., description="4 or 5-digit Indian Railways train number"),
+    service: RailwayService = Depends(get_railway_service),
+    pulse_service: CoachPulseService = Depends(get_coach_pulse_svc),
+) -> CoachPulseResponse:
+    """Record a 1-tap passenger coach crowd/AC/water report for a train."""
+    valid_no = service.validate_train_number(train_number)
+    return pulse_service.submit_report(valid_no, payload)
+
+
 @router.get(
     "/api/trains/simulate/{scenario}",
     response_model=LiveTrainResponse,
@@ -594,9 +857,15 @@ async def get_live_train_status(
 )
 async def exotel_dynamic_endpoint(request: Request) -> dict:
     """Return the WebSocket stream URL for Exotel Voicebot Applet."""
-    forwarded_proto = request.headers.get("x-forwarded-proto") or request.url.scheme
+    cfg = get_settings()
+    proto_hdr = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    forwarded_proto = proto_hdr if proto_hdr in {"http", "https"} else request.url.scheme
     ws_scheme = "wss" if forwarded_proto == "https" else "ws"
-    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+    host = (
+        request.headers.get("x-forwarded-host")
+        if cfg.TRUST_PROXY_HEADERS
+        else None
+    ) or request.headers.get("host") or request.url.netloc
     return {"url": f"{ws_scheme}://{host}/api/telephony/exotel/stream"}
 
 

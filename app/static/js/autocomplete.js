@@ -51,6 +51,10 @@ function trainRunsOnIsoDate(runDays, isoDate) {
   return false;
 }
 
+const clientAutocompleteCache = new Map();
+let autocompleteRateLimitUntil = 0;
+let autocompleteRateLimitMsg = '';
+
 class SearchAutocomplete {
   constructor({ inputId, dropdownId, clearBtnId, wrapperId, kind, onSelect, onSubmitRaw }) {
     this.input = document.getElementById(inputId);
@@ -79,18 +83,18 @@ class SearchAutocomplete {
       this._syncClearBtn();
       const q = this.input.value.trim();
       clearTimeout(this.debounceTimer);
-      if (q.length < 2) {
+      const minLen = /^\d+$/.test(q) ? 4 : 3;
+      if (q.length < minLen) {
         if (q.length === 0) this._showRecents();
         else this.hide();
         return;
       }
-      this.debounceTimer = setTimeout(() => this.search(q), 250);
+      this.debounceTimer = setTimeout(() => this.search(q), 500);
     });
 
     this.input.addEventListener('focus', () => {
       const q = this.input.value.trim();
       if (q.length === 0) this._showRecents();
-      else if (q.length >= 2 && !this.selectedItem) this.search(q);
     });
 
     this.input.addEventListener('keydown', (e) => {
@@ -143,13 +147,28 @@ class SearchAutocomplete {
   }
 
   async search(query) {
+    const spotDate = this.kind === 'train' ? (document.getElementById('dash-spot-date')?.value || '') : '';
+    const cacheKey = `${this.kind}:${query.toLowerCase()}:${spotDate}`;
+    if (clientAutocompleteCache.has(cacheKey)) {
+      const cached = clientAutocompleteCache.get(cacheKey);
+      this.items = cached;
+      this.activeIndex = this.items.length > 0 ? 0 : -1;
+      this._renderList(this.items, null);
+      return;
+    }
+
+    if (Date.now() < autocompleteRateLimitUntil) {
+      this.dropdown.innerHTML = `<div class="px-3.5 py-2.5 text-xs text-amber-700 dark:text-amber-300">${escapeHtml(autocompleteRateLimitMsg || 'Rate limit reached. Enter 4/5-digit train # or station code directly.')}</div>`;
+      this.dropdown.classList.remove('hidden');
+      return;
+    }
+
     if (this.abortController) this.abortController.abort();
     this.abortController = new AbortController();
 
     this.dropdown.innerHTML = `<div class="px-3.5 py-2.5 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2"><span class="animate-spin">◌</span><span>Searching ${this.kind === 'station' ? 'stations' : 'trains'}...</span></div>`;
     this.dropdown.classList.remove('hidden');
 
-    const spotDate = this.kind === 'train' ? (document.getElementById('dash-spot-date')?.value || '') : '';
     const dateParam = spotDate ? `&date=${encodeURIComponent(spotDate)}` : '';
     const url = this.kind === 'station'
       ? `/api/stations/search?q=${encodeURIComponent(query)}&limit=10`
@@ -159,10 +178,16 @@ class SearchAutocomplete {
       const res = await fetch(url, { signal: this.abortController.signal });
       const data = await res.json();
       if (!res.ok) {
-        this.dropdown.innerHTML = `<div class="px-3.5 py-2.5 text-xs text-rose-500">${escapeHtml(data.error || 'Search failed')}</div>`;
+        if (res.status === 429) {
+          const retrySec = Number(res.headers.get('Retry-After')) || 30;
+          autocompleteRateLimitUntil = Date.now() + retrySec * 1000;
+          autocompleteRateLimitMsg = data.error || 'RailRadar API limit reached. Enter 4/5-digit train # or station code directly.';
+        }
+        this.dropdown.innerHTML = `<div class="px-3.5 py-2.5 text-xs text-amber-700 dark:text-amber-300">${escapeHtml(data.error || 'Search failed')}</div>`;
         return;
       }
       this.items = Array.isArray(data) ? data : [];
+      clientAutocompleteCache.set(cacheKey, this.items);
       this.activeIndex = this.items.length > 0 ? 0 : -1;
       this._renderList(this.items, null);
     } catch (err) {
@@ -266,6 +291,7 @@ class SearchAutocomplete {
   }
 
   getQueryValue() {
+    if (!this.input) return '';
     if (this.kind === 'station') {
       if (this.selectedItem && this.selectedItem.station_code) return this.selectedItem.station_code;
       const raw = this.input.value.trim();

@@ -85,7 +85,6 @@ class ParsedTrainIntent(BaseModel):
         "train_name_lookup",
         "trains_between",
         "book_ticket",
-        "order_food",
         "clarification_needed",
         "unsupported",
     ] = Field(
@@ -96,7 +95,6 @@ class ParsedTrainIntent(BaseModel):
             "'train_name_lookup' if user mentions a train NAME without its 5-digit number (e.g. 'Malwa Express kahan hai?'); "
             "'trains_between' if user asks which trains run between two cities/stations (e.g. 'Gorakhpur se Banaras kaunsi train hai?'); "
             "'book_ticket' if user wants to book a train ticket; "
-            "'order_food' if user wants to order food/snacks/meals on a train or station; "
             "'clarification_needed' if neither train number, train name, nor route is given; "
             "'unsupported' if unrelated to Indian Railways."
         ),
@@ -128,20 +126,6 @@ class ParsedTrainIntent(BaseModel):
     passenger_name: Optional[str] = Field(
         None,
         description="Passenger name if provided during voice ticket booking.",
-    )
-    food_item: Optional[str] = Field(
-        None,
-        description="Food item requested if intent is 'order_food' (e.g. 'Veg Thali', 'Biryani', 'Masala Dosa', 'Chai Samosa').",
-    )
-    food_quantity: int = Field(
-        1,
-        ge=1,
-        le=20,
-        description="Quantity of the food item requested.",
-    )
-    coach_seat: Optional[str] = Field(
-        None,
-        description="Coach or seat number if mentioned for food delivery (e.g. 'B2 34').",
     )
     detected_language: DetectedLanguageCode = Field(
         "hinglish",
@@ -212,11 +196,11 @@ class AssistantQueryResponse(BaseModel):
     matched_trains: List[TrainSearchResult] = Field(
         default_factory=list, description="Candidate trains when resolving a train name query"
     )
-    action_type: Optional[Literal["book_ticket", "order_food"]] = Field(
-        None, description="Interactive frontend action triggered by voice command (ticket booking or food order)."
+    action_type: Optional[Literal["book_ticket"]] = Field(
+        None, description="Interactive frontend action triggered by voice command (ticket booking)."
     )
     action_data: Optional[Dict[str, Any]] = Field(
-        None, description="Structured pre-filled booking or food order parameters for user confirmation."
+        None, description="Structured pre-filled ticket booking parameters for user confirmation."
     )
     audio_base64: Optional[str] = Field(
         None, description="Base64-encoded audio returned by Sarvam AI TTS"

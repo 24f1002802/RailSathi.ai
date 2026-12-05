@@ -1,5 +1,6 @@
 """Railway service for interacting with RailRadar API and processing live train data."""
 
+import asyncio
 import logging
 import re
 from datetime import datetime, timezone, timedelta
@@ -127,6 +128,37 @@ class RailwayService:
             )
         return cleaned
 
+    @staticmethod
+    def _build_rate_limit_error(response: httpx.Response) -> RateLimitExceededError:
+        """Extract RailRadar quota/rate-limit headers and error details into RateLimitExceededError."""
+        retry_after_header = response.headers.get("Retry-After")
+        retry_after = int(retry_after_header) if retry_after_header and retry_after_header.isdigit() else None
+        remaining_month = response.headers.get("X-RateLimit-Remaining-Month")
+        limit_month = response.headers.get("X-RateLimit-Limit-Month")
+
+        upstream_msg = ""
+        try:
+            err_json = response.json()
+            if isinstance(err_json, dict):
+                err_obj = err_json.get("error")
+                if isinstance(err_obj, dict) and err_obj.get("message"):
+                    upstream_msg = str(err_obj["message"]).strip()
+                elif err_json.get("message"):
+                    upstream_msg = str(err_json["message"]).strip()
+        except Exception:
+            upstream_msg = ""
+
+        if remaining_month == "0" or "month" in upstream_msg.lower() or "quota" in upstream_msg.lower():
+            quota_label = f" ({limit_month}/month)" if limit_month else ""
+            detail = upstream_msg or f"Monthly RailRadar API quota{quota_label} exceeded."
+            message = f"{detail} Update or upgrade RAILRADAR_API_KEY in .env."
+        elif upstream_msg and "rate limit" not in upstream_msg.lower():
+            message = f"RailRadar API rate limit exceeded: {upstream_msg}"
+        else:
+            message = "RailRadar API request rate limit exceeded. Please try again shortly."
+
+        return RateLimitExceededError(message, retry_after=retry_after)
+
     async def _request_json(
         self,
         url: str,
@@ -183,22 +215,29 @@ class RailwayService:
             elif status == 404:
                 raise TrainNotFoundError(not_found_message)
             elif status == 429:
-                retry_after_header = response.headers.get("Retry-After")
-                retry_after = int(retry_after_header) if retry_after_header and retry_after_header.isdigit() else None
-                raise RateLimitExceededError(
-                    "RailRadar API request rate limit exceeded. Please try again shortly.",
-                    retry_after=retry_after,
-                )
+                raise self._build_rate_limit_error(response)
             elif status >= 500:
                 raise UpstreamAPIError(f"RailRadar upstream service unavailable (HTTP {status}).")
             else:
                 raise UpstreamAPIError(f"Unexpected response HTTP {status} from RailRadar API.")
 
-        if cache_key and self.cache is not None and hasattr(self.cache, "coalesce"):
-            payload = await self.cache.coalesce(cache_key, _fetch_and_cache)
-        else:
-            payload = await _fetch_and_cache()
-        return payload, False
+        try:
+            if cache_key and self.cache is not None and hasattr(self.cache, "coalesce"):
+                payload = await self.cache.coalesce(cache_key, _fetch_and_cache)
+            else:
+                payload = await _fetch_and_cache()
+            return payload, False
+        except (RateLimitExceededError, UpstreamAPIError, UpstreamTimeoutError) as exc:
+            if cache_key and self.cache is not None and hasattr(self.cache, "get_stale"):
+                stale_payload = self.cache.get_stale(cache_key)
+                if stale_payload is not None:
+                    logger.warning(
+                        "Serving stale cached RailRadar payload for %s after upstream error: %s",
+                        cache_key,
+                        exc.message,
+                    )
+                    return stale_payload, True
+            raise
 
     _WEEKDAY_ABBR = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
     _WEEKDAY_FULL = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
@@ -253,7 +292,7 @@ class RailwayService:
             url,
             params={"q": cleaned, "limit": limit},
             cache_key=f"search:trains:{cleaned.lower()}:{limit}",
-            cache_ttl=300,
+            cache_ttl=1800,
         )
         items = payload.get("data") or []
         results: List[TrainSearchResult] = []
@@ -287,7 +326,7 @@ class RailwayService:
             url,
             params={"q": cleaned, "limit": limit},
             cache_key=f"search:stations:{cleaned.lower()}:{limit}",
-            cache_ttl=600,
+            cache_ttl=3600,
         )
         items = payload.get("data") or []
         results: List[StationSearchResult] = []
@@ -595,12 +634,7 @@ class RailwayService:
             )
 
         elif status == 429:
-            retry_after_header = response.headers.get("Retry-After")
-            retry_after = int(retry_after_header) if retry_after_header and retry_after_header.isdigit() else None
-            raise RateLimitExceededError(
-                "RailRadar API request rate limit exceeded. Please try again shortly.",
-                retry_after=retry_after,
-            )
+            raise self._build_rate_limit_error(response)
 
         elif status >= 500:
             logger.error("RailRadar upstream server error: HTTP %d - %s", status, response.text)
