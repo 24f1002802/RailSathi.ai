@@ -12,6 +12,7 @@ const PAGE_ELEMENT_IDS = {
   auth: 'auth-modal',
   subscription: 'subscription-modal',
   'wake-alarm': 'wake-alarm-modal',
+  'call-status': 'call-status-modal',
 };
 const PAGES = Object.keys(PAGE_ELEMENT_IDS);
 const CORE_PAGES = ['home', 'results', 'train', 'voice-chat'];
@@ -49,6 +50,7 @@ let currentUtilityTab = 'hotel';
 const VIEW_ICON_PATHS = {
   home: '<svg class="w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>',
   contact: '<svg class="w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',
+  call: '<svg class="w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.05 5A5 5 0 0 1 19 8.95M15.05 1A9 9 0 0 1 23 8.94m-1 7.98v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',
   search: '<svg class="w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
   results: '<svg class="w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16"/><circle cx="8" cy="15" r="1"/><circle cx="16" cy="15" r="1"/><path d="m8 21 2-3m4 0 2 3"/></svg>',
   train: '<svg class="w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16"/><circle cx="8" cy="15" r="1"/><circle cx="16" cy="15" r="1"/><path d="m8 21 2-3m4 0 2 3"/></svg>',
@@ -72,10 +74,11 @@ const ACTIVE_VIEW_META = {
   hotel: { iconKey: 'hotel', label: 'Hotel', subtitle: 'Stays Near Station', badgeClass: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30' },
   settings: { iconKey: 'settings', label: 'Settings', subtitle: 'Language, Theme & Voice', badgeClass: 'bg-slate-500/15 text-slate-700 dark:text-slate-200 border-slate-500/30' },
   'share-complaint': { iconKey: 'share', label: 'Share / Complain', subtitle: 'Journey Post & Grievance', badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
-  'support-bot': { iconKey: 'contact', label: 'Contact Us', subtitle: 'Passenger Care & Utilities', badgeClass: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30' },
+  'support-bot': { iconKey: 'chatbot', label: 'Rail Care', subtitle: 'Passenger Care & Utilities', badgeClass: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30' },
   auth: { iconKey: 'auth', label: 'Account', subtitle: 'Passenger Profile', badgeClass: 'bg-slate-500/15 text-slate-700 dark:text-slate-200 border-slate-500/30' },
   subscription: { iconKey: 'subscription', label: 'RailSaathi Pro', subtitle: 'Subscription Plans', badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30' },
   'wake-alarm': { iconKey: 'alarm', label: 'Wake-Up Alarm', subtitle: 'Pro GPS & ETA Alert', badgeClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30' },
+  'call-status': { iconKey: 'call', label: 'Call Status', subtitle: 'Phone Call Train Status', badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30' },
 };
 
 function getActiveViewKey(page, utilityTab) {

@@ -43,20 +43,20 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="manifest" href="/static/manifest.webmanifest">
-  <link rel="stylesheet" href="/static/css/styles.css?v=20261206j">
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261206n">
 
   <!-- Modular Frontend JavaScript Files -->
-  <script defer src="/static/js/state.js?v=20261206j"></script>
-  <script defer src="/static/js/theme.js?v=20261206j"></script>
-  <script defer src="/static/js/auth.js?v=20261206j"></script>
-  <script defer src="/static/js/autocomplete.js?v=20261206j"></script>
-  <script defer src="/static/js/map.js?v=20261206j"></script>
-  <script defer src="/static/js/booking.js?v=20261206j"></script>
-  <script defer src="/static/js/train-view.js?v=20261206j"></script>
-  <script defer src="/static/js/voice-chat.js?v=20261206j"></script>
-  <script defer src="/static/js/utilities.js?v=20261206j"></script>
-  <script defer src="/static/js/smart-features.js?v=20261206k"></script>
-  <script defer src="/static/js/app.js?v=20261206j"></script>
+  <script defer src="/static/js/state.js?v=20261206n"></script>
+  <script defer src="/static/js/theme.js?v=20261206n"></script>
+  <script defer src="/static/js/auth.js?v=20261206n"></script>
+  <script defer src="/static/js/autocomplete.js?v=20261206n"></script>
+  <script defer src="/static/js/map.js?v=20261206n"></script>
+  <script defer src="/static/js/booking.js?v=20261206n"></script>
+  <script defer src="/static/js/train-view.js?v=20261206n"></script>
+  <script defer src="/static/js/voice-chat.js?v=20261206n"></script>
+  <script defer src="/static/js/utilities.js?v=20261206n"></script>
+  <script defer src="/static/js/smart-features.js?v=20261206n"></script>
+  <script defer src="/static/js/app.js?v=20261206n"></script>
 </head>
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col overflow-x-hidden selection:bg-sky-500 selection:text-white transition-colors duration-200">
 
@@ -73,13 +73,19 @@
 
       <!-- Active Section Indicator (Syncs Automatically with Selected Bottom Icon) -->
       <div id="top-active-view" aria-live="polite"
-        class="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full border text-xs font-bold transition min-w-0 max-w-[46vw] sm:max-w-xs bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30">
+        class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold transition min-w-0 max-w-xs bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30">
         <span id="top-active-icon" data-view-icon="home" class="inline-flex items-center shrink-0"></span>
         <span id="top-active-label" class="truncate">Home</span>
       </div>
 
-      <!-- Upper Corner: Pro Plan & Optional Login Only -->
+      <!-- Upper Corner: Settings, Pro Plan & Optional Login -->
       <div class="flex items-center gap-1.5 sm:gap-2 text-xs shrink-0">
+        <button type="button" onclick="openUtilityModal('settings')" aria-label="Theme, Language and Voice Settings" title="Theme, Language &amp; Voice Settings"
+          class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 transition shadow-sm">
+          <span data-view-icon="settings" class="inline-flex items-center"></span>
+          <span class="hidden md:inline font-semibold">Settings</span>
+        </button>
+
         <button type="button" id="top-upgrade-btn" onclick="openSubscriptionModal()" aria-label="Upgrade to RailSaathi Pro"
           class="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold text-[11px] shadow-sm transition whitespace-nowrap">
           ✨ Pro
@@ -337,29 +343,42 @@
         <div id="home-recent-trains-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs"></div>
       </div>
 
-      <!-- Front Page Quick Travel Services: Hotel & Share/Post -->
-      <div id="home-quick-services" class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-        <button type="button" id="home-util-hotel-btn" onclick="openUtilityModal('hotel')"
-          class="text-left p-4 rounded-2xl bg-white dark:bg-slate-900/90 hover:border-sky-500 border border-slate-200 dark:border-slate-800 shadow-lg flex items-center gap-3.5 transition group">
-          <div class="w-11 h-11 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-            <span data-view-icon="hotel" class="inline-flex items-center"></span>
-          </div>
-          <div class="min-w-0">
-            <div class="text-sm font-extrabold text-slate-900 dark:text-white truncate">Hotel</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Stays near station</div>
-          </div>
-        </button>
+      <!-- Front Page Quick Travel & Voice Services: Phone Status, Station Stays & Share/Care -->
+      <div class="space-y-3">
+        <div id="home-quick-services" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <button type="button" id="home-call-status-btn" onclick="openCallStatusPage()"
+            class="text-left p-4 rounded-2xl bg-white dark:bg-slate-900/90 hover:border-amber-500 border border-slate-200 dark:border-slate-800 shadow-lg flex items-center gap-3 transition group">
+            <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+              <span data-view-icon="call" class="inline-flex items-center"></span>
+            </div>
+            <div class="min-w-0">
+              <div class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">Phone Status</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Call or get callback</div>
+            </div>
+          </button>
 
-        <button type="button" id="home-util-share-btn" onclick="openShareComplaintModal('journey_share')"
-          class="text-left p-4 rounded-2xl bg-white dark:bg-slate-900/90 hover:border-emerald-500 border border-slate-200 dark:border-slate-800 shadow-lg flex items-center gap-3.5 transition group">
-          <div class="w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-            <span data-view-icon="share" class="inline-flex items-center"></span>
-          </div>
-          <div class="min-w-0">
-            <div class="text-sm font-extrabold text-slate-900 dark:text-white truncate">Share / Post</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Live status &amp; complaint</div>
-          </div>
-        </button>
+          <button type="button" id="home-util-hotel-btn" onclick="openUtilityModal('hotel')"
+            class="text-left p-4 rounded-2xl bg-white dark:bg-slate-900/90 hover:border-sky-500 border border-slate-200 dark:border-slate-800 shadow-lg flex items-center gap-3 transition group">
+            <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+              <span data-view-icon="hotel" class="inline-flex items-center"></span>
+            </div>
+            <div class="min-w-0">
+              <div class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">Station Stays</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Retiring rooms &amp; hotels</div>
+            </div>
+          </button>
+
+          <button type="button" id="home-util-share-btn" onclick="openShareComplaintModal('journey_share')"
+            class="text-left p-4 rounded-2xl bg-white dark:bg-slate-900/90 hover:border-emerald-500 border border-slate-200 dark:border-slate-800 shadow-lg flex items-center gap-3 transition group">
+            <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
+              <span data-view-icon="share" class="inline-flex items-center"></span>
+            </div>
+            <div class="min-w-0">
+              <div class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">Share / Care</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Live post &amp; complaint</div>
+            </div>
+          </button>
+        </div>
       </div>
     </section>
 
@@ -469,18 +488,23 @@
             <h3 class="text-sm font-bold text-slate-900 dark:text-white">📞 Get Live Train Status on Phone Call</h3>
             <p class="text-xs text-slate-500 dark:text-slate-400">Enter your mobile number and RailSaathi will call you with the live running status and ETA.</p>
           </div>
-          <button type="button" onclick="toggleCallMeCard(false)" class="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-white px-2 py-1">✕</button>
+          <button type="button" onclick="toggleCallMeCard(false)" class="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-white px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition">✕</button>
         </div>
+        <div id="td-call-error-banner" class="hidden rounded-xl bg-rose-500/10 border border-rose-500/30 px-3.5 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300"></div>
         <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-          <input id="td-call-phone-input" type="tel" placeholder="9876543210 or +919876543210"
-            class="sm:col-span-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-amber-500" />
+          <div class="sm:col-span-2 flex items-center bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-amber-500/30 focus-within:border-amber-500 transition">
+            <span class="px-3 py-2 text-xs font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800">+91</span>
+            <input id="td-call-phone-input" type="tel" inputmode="tel" placeholder="9555568938"
+              onkeydown="if(event.key==='Enter') requestTrainStatusPhoneCall()"
+              class="w-full bg-transparent px-3 py-2 text-sm font-mono text-slate-900 dark:text-white focus:outline-none" />
+          </div>
           <select id="td-call-lang-select"
             class="bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-amber-500">
             <option value="hi-IN">Hindi (हिन्दी)</option>
             <option value="en-IN">English (India)</option>
           </select>
           <button id="td-call-submit-btn" type="button" onclick="requestTrainStatusPhoneCall()"
-            class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition">
+            class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold text-sm shadow-sm transition">
             📞 Call Me Now
           </button>
         </div>
@@ -1299,6 +1323,19 @@
             Account &amp; Pro Plan
           </button>
         </div>
+
+        <details class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] group">
+          <summary class="font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer flex items-center justify-between select-none">
+            <span>🧪 Offline Demo Telemetry Preview (No API Quota)</span>
+            <span class="text-sky-500 group-open:rotate-180 transition-transform">▼</span>
+          </summary>
+          <div class="flex flex-wrap items-center gap-1.5 pt-3">
+            <button type="button" onclick="loadScenario('on-time', 'BPL')" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-semibold transition">On-Time</button>
+            <button type="button" onclick="loadScenario('delayed', 'BPL')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 font-semibold transition">25m Delayed</button>
+            <button type="button" onclick="loadScenario('stale', 'BPL')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 font-semibold transition">Stale &gt;90m</button>
+            <button type="button" onclick="loadScenario('estimated', 'BPL')" class="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 font-semibold transition">Estimate</button>
+          </div>
+        </details>
       </div>
     </div>
     </section>
@@ -1416,13 +1453,13 @@
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-3xl mx-auto w-full p-4 sm:p-6 shadow-xl space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 dark:border-slate-800 pb-3">
           <div class="flex items-center gap-3 min-w-0">
-            <div data-view-icon="contact" class="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0 shadow"></div>
+            <div data-view-icon="chatbot" class="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0 shadow"></div>
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
                 <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Contact Us • 24×7 Passenger Care</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Rail Care • 24×7 Passenger Care</span>
               </div>
-              <h3 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white truncate">Contact Us &amp; Support Desk</h3>
+              <h3 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white truncate">Rail Care &amp; Support Desk</h3>
             </div>
           </div>
           <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
@@ -1686,6 +1723,175 @@
       </div>
     </section>
 
+  <!-- =================================================================== -->
+  <!-- CALL STATUS PAGE: Inbound & Outbound Phone Call Train Status         -->
+  <!-- =================================================================== -->
+  <section id="call-status-modal" class="hidden max-w-3xl mx-auto space-y-5">
+    <!-- Top Header -->
+    <div class="flex items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button type="button" onclick="closeCallStatusPage()"
+          class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition shadow-sm whitespace-nowrap shrink-0">
+          ← Back
+        </button>
+        <div class="min-w-0">
+          <h2 class="text-base sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5 truncate">
+            <span data-view-icon="call" class="text-amber-500 shrink-0"></span>
+            <span class="truncate">Phone Call Status</span>
+          </h2>
+          <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">Live train status over voice call • Sarvam AI</p>
+        </div>
+      </div>
+      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold shrink-0">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        Live
+      </span>
+    </div>
+
+    <!-- Segmented Mode Switcher -->
+    <div class="p-1 rounded-2xl bg-slate-200/70 dark:bg-slate-800/80 grid grid-cols-2 gap-1 text-xs font-bold">
+      <button type="button" id="cs-tab-callback" onclick="switchCallStatusTab('callback')"
+        class="py-2.5 px-3 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm transition flex items-center justify-center gap-1.5">
+        <span>📲</span><span>Request Callback</span>
+      </button>
+      <button type="button" id="cs-tab-helpline" onclick="switchCallStatusTab('helpline')"
+        class="py-2.5 px-3 rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition flex items-center justify-center gap-1.5">
+        <span>☎️</span><span>Dial Helpline</span>
+      </button>
+    </div>
+
+    <!-- TAB 1: Outbound Callback Card -->
+    <div id="cs-panel-callback" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-lg space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Get Live Status on Your Phone</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">We'll call your mobile and speak the real-time delay &amp; ETA.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span class="text-slate-400">Popular:</span>
+          <button type="button" onclick="prefillCallStatusTrain('12919')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-sky-500/15 text-slate-700 dark:text-slate-300 font-mono font-semibold transition">12919</button>
+          <button type="button" onclick="prefillCallStatusTrain('15104')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-sky-500/15 text-slate-700 dark:text-slate-300 font-mono font-semibold transition">15104</button>
+          <button type="button" onclick="prefillCallStatusTrain('12002')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-sky-500/15 text-slate-700 dark:text-slate-300 font-mono font-semibold transition">12002</button>
+          <button type="button" onclick="prefillCallStatusTrain('22436')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-sky-500/15 text-slate-700 dark:text-slate-300 font-mono font-semibold transition">22436</button>
+        </div>
+      </div>
+
+      <div id="cs-error-banner" class="hidden rounded-xl bg-rose-500/10 border border-rose-500/30 px-3.5 py-2.5 text-xs font-semibold text-rose-700 dark:text-rose-300"></div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div>
+          <label for="cs-train-input" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Train Number <span class="text-rose-500">*</span></label>
+          <input id="cs-train-input" type="text" inputmode="numeric" maxlength="5" placeholder="e.g. 12919"
+            onkeydown="if(event.key==='Enter') requestCallStatusFromDock()"
+            class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition" />
+        </div>
+        <div>
+          <label for="cs-station-input" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Station Code <span class="text-slate-400 font-normal">(optional ETA)</span></label>
+          <input id="cs-station-input" type="text" maxlength="10" placeholder="e.g. BPL, BNRS, NDLS"
+            onkeydown="if(event.key==='Enter') requestCallStatusFromDock()"
+            class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm uppercase placeholder:normal-case font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition" />
+          <div class="flex flex-wrap gap-1 mt-1.5 text-[10px]">
+            <button type="button" onclick="prefillCallStation('NDLS')" class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-sky-600 font-mono">NDLS</button>
+            <button type="button" onclick="prefillCallStation('BPL')" class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-sky-600 font-mono">BPL</button>
+            <button type="button" onclick="prefillCallStation('BNRS')" class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-sky-600 font-mono">BNRS</button>
+            <button type="button" onclick="prefillCallStation('GKP')" class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-sky-600 font-mono">GKP</button>
+            <button type="button" onclick="prefillCallStation('LKO')" class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-sky-600 font-mono">LKO</button>
+          </div>
+        </div>
+        <div>
+          <label for="cs-phone-input" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Mobile Number <span class="text-rose-500">*</span></label>
+          <div class="flex items-center bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-sky-500/30 focus-within:border-sky-500 transition">
+            <span class="px-3 py-2.5 text-xs font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800">+91</span>
+            <input id="cs-phone-input" type="tel" inputmode="tel" placeholder="9555568938"
+              onkeydown="if(event.key==='Enter') requestCallStatusFromDock()"
+              class="w-full bg-transparent px-3 py-2.5 text-sm font-mono text-slate-900 dark:text-white focus:outline-none" />
+          </div>
+        </div>
+        <div>
+          <span class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Voice Language</span>
+          <input type="hidden" id="cs-lang-select" value="hi-IN" />
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="cs-lang-hi" onclick="setCallStatusLang('hi-IN')"
+              class="py-2.5 px-3 rounded-xl border-2 border-sky-500 bg-sky-500/10 text-sky-700 dark:text-sky-300 text-xs font-bold transition">
+              हिन्दी (Hindi)
+            </button>
+            <button type="button" id="cs-lang-en" onclick="setCallStatusLang('en-IN')"
+              class="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 text-xs font-semibold hover:border-slate-300 transition">
+              English (IN)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+        <span class="text-[11px] text-slate-500 dark:text-slate-400">Your phone will ring and speak live status in Sarvam AI voice.</span>
+        <button id="cs-submit-btn" type="button" onclick="requestCallStatusFromDock()"
+          class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-bold text-sm shadow-md shadow-sky-600/20 transition">
+          📞 Call Me Now
+        </button>
+      </div>
+
+      <div id="cs-status-box" class="hidden rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 text-xs space-y-2"></div>
+    </div>
+
+    <!-- TAB 2: Inbound Helpline Card -->
+    <div id="cs-panel-helpline" class="hidden space-y-4">
+      <div class="relative overflow-hidden bg-gradient-to-br from-amber-50 via-white to-sky-50 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/25 border border-amber-300/80 dark:border-amber-500/30 rounded-2xl p-5 sm:p-6 shadow-lg space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="space-y-1.5">
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-200 text-[10px] font-bold uppercase tracking-wider">
+              24×7 AI Voice Helpline
+            </div>
+            <h3 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">Dial &amp; Ask Anything About Your Train</h3>
+            <p class="text-xs text-slate-600 dark:text-slate-300 max-w-xl">Speak naturally in Hindi, Hinglish, or English—or press your 5-digit train number on the keypad.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" id="cs-copy-num-btn" onclick="copyHelplineNumber()"
+              class="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition shadow-sm">
+              📋 Copy Number
+            </button>
+            <a href="tel:+17372508034"
+              class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-sm shadow-md shadow-amber-500/20 transition">
+              📞 +1 737-250-8034
+            </a>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 text-xs">
+          <div class="p-3 rounded-xl bg-white/90 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
+            <div class="font-bold text-slate-900 dark:text-white mb-0.5">1. Dial Helpline</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">Hear RailSaathi's Hindi welcome</div>
+          </div>
+          <div class="p-3 rounded-xl bg-white/90 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
+            <div class="font-bold text-slate-900 dark:text-white mb-0.5">2. Speak or Press Digits</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">e.g. "15104" or "Malwa kahan hai?"</div>
+          </div>
+          <div class="p-3 rounded-xl bg-white/90 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
+            <div class="font-bold text-slate-900 dark:text-white mb-0.5">3. Follow Up Freely</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">Ask next station or delay in the same call</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent Calls -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-lg space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white">Recent Status Calls</h3>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Latest outbound calls and delivery statuses</p>
+        </div>
+        <button type="button" onclick="loadRecentCallStatuses()"
+          class="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+          ↻ Refresh
+        </button>
+      </div>
+      <div id="cs-recent-list" class="space-y-2 text-xs text-slate-500 dark:text-slate-400">
+        Loading recent calls...
+      </div>
+    </div>
+  </section>
+
   </main>
 
   <!-- =================================================================== -->
@@ -1767,10 +1973,10 @@
   </div>
 
   <!-- =================================================================== -->
-  <!-- BOTTOM DOCK: Floating Modern Rounded Pill (Home, Ticket, Contact Us) -->
+  <!-- BOTTOM DOCK: Floating Modern Rounded Pill (Home, Ticket, Call, Contact) -->
   <!-- =================================================================== -->
   <footer class="fixed bottom-3 inset-x-0 z-40 px-3 pointer-events-none safe-bottom-dock">
-    <nav aria-label="Primary Navigation" class="pointer-events-auto max-w-sm mx-auto p-1.5 rounded-full border border-slate-200/80 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl shadow-2xl shadow-slate-900/15 dark:shadow-black/50 grid grid-cols-3 gap-1.5">
+    <nav aria-label="Primary Navigation" class="pointer-events-auto max-w-md mx-auto p-1.5 rounded-full border border-slate-200/80 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl shadow-2xl shadow-slate-900/15 dark:shadow-black/50 grid grid-cols-4 gap-1.5">
       <button type="button" id="dock-home-btn" onclick="navigateTo('home')" aria-label="Home" title="Home"
         class="dock-item flex flex-col items-center justify-center gap-0.5 py-2 px-3 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition">
         <span data-view-icon="home" class="inline-flex items-center"></span>
@@ -1783,10 +1989,16 @@
         <span class="text-[11px] font-semibold whitespace-nowrap">Ticket</span>
       </button>
 
-      <button type="button" id="dock-contact-btn" onclick="openSupportBotModal()" aria-label="Contact Us" title="Contact Us"
-        class="dock-item flex flex-col items-center justify-center gap-0.5 py-2 px-3 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition">
-        <span data-view-icon="contact" class="inline-flex items-center"></span>
-        <span class="text-[11px] font-semibold whitespace-nowrap">Contact Us</span>
+      <button type="button" id="dock-call-btn" onclick="openCallStatusPage()" aria-label="Call" title="Phone Call Train Status"
+        class="dock-item flex flex-col items-center justify-center gap-0.5 py-2 px-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition">
+        <span data-view-icon="call" class="inline-flex items-center"></span>
+        <span class="text-[10px] sm:text-[11px] font-semibold whitespace-nowrap">Call</span>
+      </button>
+
+      <button type="button" id="dock-contact-btn" onclick="openSupportBotModal()" aria-label="Rail Care" title="Passenger Care &amp; Utilities"
+        class="dock-item flex flex-col items-center justify-center gap-0.5 py-2 px-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition">
+        <span data-view-icon="chatbot" class="inline-flex items-center"></span>
+        <span class="text-[10px] sm:text-[11px] font-semibold whitespace-nowrap">Rail Care</span>
       </button>
     </nav>
   </footer>
