@@ -287,3 +287,67 @@ def test_twilio_inbound_and_gather_sarvam_voice():
             assert wav_res.content == fake_wav
 
     asyncio.run(_run())
+
+
+def test_twilio_gather_defaults_digits_to_hindi_and_respects_session_language():
+    async def _run():
+        from app.models.assistant import AssistantQueryResponse, ParsedTrainIntent
+        from app.services.session_service import SessionStore
+
+        store = SessionStore()
+        captured_requests = []
+
+        async def _fake_handle(req):
+            captured_requests.append(req)
+            lang = req.language_override or ("en-IN" if "where" in req.text.lower() else "hi-IN")
+            return AssistantQueryResponse(
+                session_id=req.session_id or "s1",
+                user_text=req.text,
+                parsed_intent=ParsedTrainIntent(
+                    intent="live_status",
+                    train_number="15104",
+                    detected_language="en" if lang == "en-IN" else "hi",
+                    tts_language_code=lang,
+                ),
+                reply_text="Reply text",
+                language_code=lang,
+                tts_status="skipped_disabled",
+            )
+
+        mock_assistant = MagicMock()
+        mock_assistant.session_store = store
+        mock_assistant.handle_text_query = AsyncMock(side_effect=_fake_handle)
+
+        mock_tts = MagicMock()
+        mock_tts.is_configured = False
+
+        app = create_app()
+        app.dependency_overrides[get_assistant_service] = lambda: mock_assistant
+        app.dependency_overrides[get_tts_service] = lambda: mock_tts
+
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            # 1. Keypad digits -> defaults to Hindi (hi-IN)
+            r1 = await client.post("/api/telephony/twilio/gather", data={"CallSid": "CALL_HI", "Digits": "15104"})
+            assert r1.status_code == 200
+            assert captured_requests[-1].language_override == "hi-IN"
+
+            # 2. Bare spoken train number -> defaults to Hindi (hi-IN)
+            r2 = await client.post("/api/telephony/twilio/gather", data={"CallSid": "CALL_HI2", "SpeechResult": "15104!"})
+            assert r2.status_code == 200
+            assert captured_requests[-1].language_override == "hi-IN"
+
+            # 3. Full English query -> language_override is None (auto-detected)
+            r3 = await client.post(
+                "/api/telephony/twilio/gather",
+                data={"CallSid": "CALL_EN", "SpeechResult": "Where is train 15104?"},
+            )
+            assert r3.status_code == 200
+            assert captured_requests[-1].language_override is None
+
+            # 4. Subsequent keypad entry in English session -> carries forward en-IN
+            store.record_turn(session_id="CALL_EN", user_text="Where is 15104?", assistant_reply="On time", language="en")
+            r4 = await client.post("/api/telephony/twilio/gather", data={"CallSid": "CALL_EN", "Digits": "12919"})
+            assert r4.status_code == 200
+            assert captured_requests[-1].language_override == "en-IN"
+
+    asyncio.run(_run())

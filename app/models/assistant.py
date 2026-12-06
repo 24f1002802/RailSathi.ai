@@ -64,13 +64,21 @@ LANGUAGE_LABEL_BY_BCP47: Dict[str, str] = {
 }
 
 
+_BCP47_BY_APP_CODE: Dict[str, str] = {
+    item["app_code"]: item["bcp47"] for item in SUPPORTED_INDIAN_LANGUAGES
+}
+
+
 def normalize_sarvam_language_code(code: Optional[str]) -> Optional[str]:
-    """Normalize ISO/BCP-47 variants (such as 'or-IN' -> 'od-IN') to Sarvam Bulbul codes."""
+    """Normalize ISO/BCP-47 or short app codes (e.g. 'or-IN', 'hi', 'en') to Sarvam Bulbul codes."""
     if not code:
         return None
     cleaned = code.strip()
-    if cleaned.lower() == "or-in":
+    lowered = cleaned.lower()
+    if lowered == "or-in":
         return "od-IN"
+    if lowered in _BCP47_BY_APP_CODE:
+        return _BCP47_BY_APP_CODE[lowered]
     if cleaned in LANGUAGE_LABEL_BY_BCP47:
         return cleaned
     return None

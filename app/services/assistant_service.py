@@ -332,7 +332,7 @@ class AssistantService:
                 if train_data.target_station
                 else train_data.voice_summary
             )
-        elif used_fast_path and railway_error_msg:
+        elif used_fast_path and railway_error_msg and (not request.language_override or request.language_override == "en-IN"):
             reply_text = railway_error_msg
         else:
             reply_text = await self.llm_service.generate_spoken_reply(
@@ -353,7 +353,7 @@ class AssistantService:
             assistant_reply=reply_text,
             train_number=parsed_intent.train_number,
             target_station=parsed_intent.target_station,
-            language=parsed_intent.detected_language,
+            language=request.language_override or parsed_intent.detected_language,
         )
 
         # 4. Synthesize speech via Sarvam AI TTS (if requested)

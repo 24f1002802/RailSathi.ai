@@ -22,6 +22,7 @@ from app.models.assistant import (
     STTResponse,
     TTSRequest,
     TTSResponse,
+    normalize_sarvam_language_code,
 )
 from app.models.auth import (
     AuthResponse,
@@ -218,6 +219,16 @@ async def welcome(settings: Settings = Depends(get_settings)) -> WelcomeResponse
         docs_url="/docs",
         ui_url="/ui",
     )
+
+
+@router.post("/", include_in_schema=False)
+async def twilio_root_post_fallback(
+    request: Request,
+    settings: Settings = Depends(get_settings),
+    tts_service: SarvamTTSService = Depends(get_tts_service),
+) -> Response:
+    """Handle Twilio POST webhooks pointed at the root domain cleanly."""
+    return await twilio_inbound_call(request=request, settings=settings, tts_service=tts_service)
 
 
 @router.get(
@@ -1102,44 +1113,27 @@ async def twilio_inbound_call(
     base_url = _effective_telephony_base_url(request, settings)
     gather_action = xml_escape(f"{base_url}/api/telephony/twilio/gather")
 
-    welcome_prompt, timeout_prompt, _followup, _busy = await asyncio.gather(
-        _synthesize_and_cache_twiml_prompt(
-            audio_key="inbound-welcome",
-            text=settings.EXOTEL_WELCOME_TEXT,
-            language_code="hi-IN",
-            tts_service=tts_service,
-            sample_rate=settings.EXOTEL_SAMPLE_RATE,
-            base_url=base_url,
-            tts_timeout=8.0,
-        ),
-        _synthesize_and_cache_twiml_prompt(
-            audio_key="inbound-timeout",
-            text="कोई इनपुट नहीं मिला। कृपया दोबारा कॉल करें। धन्यवाद।",
-            language_code="hi-IN",
-            tts_service=tts_service,
-            sample_rate=settings.EXOTEL_SAMPLE_RATE,
-            base_url=base_url,
-            tts_timeout=8.0,
-        ),
-        _synthesize_and_cache_twiml_prompt(
-            audio_key="inbound-followup",
-            text="कोई और सवाल हो तो बोलें, अन्यथा कॉल काट सकते हैं।",
-            language_code="hi-IN",
-            tts_service=tts_service,
-            sample_rate=settings.EXOTEL_SAMPLE_RATE,
-            base_url=base_url,
-            tts_timeout=8.0,
-        ),
-        _synthesize_and_cache_twiml_prompt(
-            audio_key="inbound-busy",
-            text="क्षमा करें, जानकारी लाने में समय लग रहा है। कृपया ट्रेन नंबर दोबारा बोलें या कीपैड पर दबाएं।",
-            language_code="hi-IN",
-            tts_service=tts_service,
-            sample_rate=settings.EXOTEL_SAMPLE_RATE,
-            base_url=base_url,
-            tts_timeout=8.0,
-        ),
+    # Kick off non-blocking background TTS synthesis so /inbound always returns TwiML in <10ms
+    prompts = (
+        ("inbound-welcome", settings.EXOTEL_WELCOME_TEXT),
+        ("inbound-timeout", "कोई इनपुट नहीं मिला। कृपया दोबारा कॉल करें। धन्यवाद।"),
+        ("inbound-followup", "कोई और सवाल हो तो बोलें, अन्यथा कॉल काट सकते हैं।"),
+        ("inbound-busy", "क्षमा करें, जानकारी लाने में समय लग रहा है। कृपया ट्रेन नंबर दोबारा बोलें या कीपैड पर दबाएं।"),
     )
+    if tts_service.is_configured:
+        for audio_key, prompt_text in prompts:
+            OutboundCallService.start_background_audio_synthesis(
+                audio_id=audio_key,
+                text=prompt_text,
+                language_code="hi-IN",
+                tts_service=tts_service,
+                sample_rate=settings.EXOTEL_SAMPLE_RATE,
+            )
+        welcome_prompt = f"<Play>{xml_escape(f'{base_url}/api/telephony/audio/inbound-welcome.wav')}</Play>"
+        timeout_prompt = f"<Play>{xml_escape(f'{base_url}/api/telephony/audio/inbound-timeout.wav')}</Play>"
+    else:
+        welcome_prompt = f'<Say language="hi-IN">{xml_escape(prompts[0][1])}</Say>'
+        timeout_prompt = f'<Say language="hi-IN">{xml_escape(prompts[1][1])}</Say>'
 
     xml_body = (
         '<?xml version="1.0" encoding="UTF-8"?>'
@@ -1193,6 +1187,15 @@ async def twilio_inbound_gather(
         )
         return Response(content=xml_body, media_type="application/xml")
 
+    is_bare_number = bool(re.match(r"^\s*\d{4,5}[!.,?।]*\s*$", query_text))
+    lang_override: Optional[str] = None
+    if digits or is_bare_number:
+        store = getattr(assistant, "session_store", None)
+        session_ctx = store.get(call_sid) if store is not None else None
+        prior_raw = getattr(session_ctx, "last_language", None)
+        prior_lang = normalize_sarvam_language_code(prior_raw) if isinstance(prior_raw, str) else None
+        lang_override = prior_lang or "hi-IN"
+
     timed_out_or_failed = False
     try:
         res = await asyncio.wait_for(
@@ -1200,6 +1203,7 @@ async def twilio_inbound_gather(
                 AssistantQueryRequest(
                     text=query_text,
                     include_audio=False,
+                    language_override=lang_override,
                     session_id=call_sid,
                 )
             ),

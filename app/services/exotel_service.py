@@ -9,7 +9,7 @@ from typing import Any, Dict, Optional
 from fastapi import WebSocket, WebSocketDisconnect
 
 from app.config import Settings, get_settings
-from app.models.assistant import AssistantQueryRequest
+from app.models.assistant import AssistantQueryRequest, normalize_sarvam_language_code
 from app.services.assistant_service import AssistantService
 from app.services.sarvam_tts_service import SarvamTTSError
 from app.services.telephony_audio import (
@@ -194,13 +194,18 @@ class ExotelCallSession:
             )
 
     async def _process_text_turn(self, text: str) -> None:
-        """Process a DTMF-derived or synthetic text turn and speak reply back."""
+        """Process a DTMF-derived or synthetic text turn and speak reply back in caller's language (default Hindi)."""
         async with self._processing_lock:
+            session_ctx = self.assistant.session_store.get(self.call_sid)
+            prior_raw = getattr(session_ctx, "last_language", None)
+            prior_lang = normalize_sarvam_language_code(prior_raw) if isinstance(prior_raw, str) else None
+            lang_override = prior_lang or "hi-IN"
             try:
                 res = await self.assistant.handle_text_query(
                     AssistantQueryRequest(
                         text=text,
                         include_audio=False,
+                        language_override=lang_override,
                         session_id=self.call_sid,
                     )
                 )
