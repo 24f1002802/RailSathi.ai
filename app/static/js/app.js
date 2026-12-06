@@ -17,7 +17,7 @@ function updateNavAndDockHighlights(activePage) {
   const topIcon = document.getElementById('top-active-icon');
   const topLabel = document.getElementById('top-active-label');
   if (topPill) {
-    topPill.className = `inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full border text-xs font-bold transition min-w-0 max-w-[46vw] sm:max-w-xs ${meta.badgeClass}`;
+    topPill.className = `hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold transition min-w-0 max-w-xs ${meta.badgeClass}`;
   }
   if (topIcon && VIEW_ICON_PATHS[meta.iconKey]) {
     topIcon.innerHTML = VIEW_ICON_PATHS[meta.iconKey];
@@ -40,6 +40,7 @@ function updateNavAndDockHighlights(activePage) {
   const dockActiveMap = [
     ['dock-home-btn', ['home', 'results', 'train', 'voice-chat'].includes(activePage) || (['utility', 'share-complaint'].includes(activePage) && !returnToContactUs)],
     ['dock-book-btn', activePage === 'booking'],
+    ['dock-call-btn', activePage === 'call-status'],
     ['dock-contact-btn', isContactContext],
   ];
 
@@ -120,6 +121,11 @@ function showPage(pageName, { pushHash = true } = {}) {
   });
 
   updateNavAndDockHighlights(target);
+
+  const railAiCorner = document.getElementById('rail-ai-corner');
+  if (railAiCorner) {
+    railAiCorner.classList.toggle('hidden', target === 'call-status' || target === 'voice-chat');
+  }
 
   if (target !== 'train' && autoRefreshTimer) {
     clearInterval(autoRefreshTimer);

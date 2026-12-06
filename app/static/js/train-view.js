@@ -589,13 +589,22 @@ function toggleCallMeCard(forceState) {
   const shouldShow = typeof forceState === 'boolean' ? forceState : card.classList.contains('hidden');
   card.classList.toggle('hidden', !shouldShow);
   if (shouldShow) {
+    showCallStatusError('', 'td-call-error-banner');
     const inp = document.getElementById('td-call-phone-input');
-    if (inp) inp.focus();
+    if (inp) {
+      if (!inp.value.trim()) {
+        try {
+          const savedPhone = localStorage.getItem(LAST_CALL_PHONE_KEY);
+          if (savedPhone) inp.value = savedPhone;
+        } catch (e) {}
+      }
+      inp.focus();
+    }
   }
 }
 
-function renderCallStatusBox(data) {
-  const box = document.getElementById('td-call-status-box');
+function renderCallStatusBox(data, boxId = 'td-call-status-box') {
+  const box = document.getElementById(boxId);
   if (!box) return;
   box.classList.remove('hidden');
 
@@ -628,19 +637,73 @@ function renderCallStatusBox(data) {
   `;
 }
 
-async function requestTrainStatusPhoneCall() {
-  if (!currentTrainPageData) {
-    alert('Please open a live train first.');
-    return;
-  }
-  const phoneVal = (document.getElementById('td-call-phone-input')?.value || '').trim();
-  const langVal = document.getElementById('td-call-lang-select')?.value || 'hi-IN';
-  const btn = document.getElementById('td-call-submit-btn');
+const LAST_CALL_PHONE_KEY = 'railsaathi_last_call_phone';
 
-  if (!phoneVal) {
-    alert('Please enter your mobile number.');
+function showCallStatusError(msg, bannerId = 'cs-error-banner') {
+  const banner = document.getElementById(bannerId);
+  if (!banner) {
+    if (msg) alert(msg);
     return;
   }
+  if (!msg) {
+    banner.classList.add('hidden');
+    banner.textContent = '';
+    return;
+  }
+  banner.textContent = msg;
+  banner.classList.remove('hidden');
+}
+
+function switchCallStatusTab(tab) {
+  const isCallback = tab !== 'helpline';
+  document.getElementById('cs-panel-callback')?.classList.toggle('hidden', !isCallback);
+  document.getElementById('cs-panel-helpline')?.classList.toggle('hidden', isCallback);
+
+  const cbBtn = document.getElementById('cs-tab-callback');
+  const hlBtn = document.getElementById('cs-tab-helpline');
+  const activeCls = 'py-2.5 px-3 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm transition flex items-center justify-center gap-1.5';
+  const idleCls = 'py-2.5 px-3 rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition flex items-center justify-center gap-1.5';
+  if (cbBtn) cbBtn.className = isCallback ? activeCls : idleCls;
+  if (hlBtn) hlBtn.className = !isCallback ? activeCls : idleCls;
+}
+
+function setCallStatusLang(lang) {
+  const hidden = document.getElementById('cs-lang-select');
+  if (hidden) hidden.value = lang;
+  const hiBtn = document.getElementById('cs-lang-hi');
+  const enBtn = document.getElementById('cs-lang-en');
+  const activeCls = 'py-2.5 px-3 rounded-xl border-2 border-sky-500 bg-sky-500/10 text-sky-700 dark:text-sky-300 text-xs font-bold transition';
+  const idleCls = 'py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 text-xs font-semibold hover:border-slate-300 transition';
+  if (hiBtn) hiBtn.className = lang === 'hi-IN' ? activeCls : idleCls;
+  if (enBtn) enBtn.className = lang === 'en-IN' ? activeCls : idleCls;
+}
+
+function prefillCallStation(code) {
+  const el = document.getElementById('cs-station-input');
+  if (el) {
+    el.value = code;
+    el.focus();
+  }
+}
+
+async function initiateOutboundStatusCall({ phoneVal, trainNumber, stationCode, langVal, btn, boxId }) {
+  const isDock = boxId === 'cs-status-box';
+  const bannerId = isDock ? 'cs-error-banner' : 'td-call-error-banner';
+  const notifyErr = (m) => showCallStatusError(m, bannerId);
+  showCallStatusError('', bannerId);
+
+  if (!trainNumber || !/^\d{4,5}$/.test(trainNumber.trim())) {
+    notifyErr('Please enter a valid 4 or 5-digit train number (e.g. 12919).');
+    return;
+  }
+  if (!phoneVal) {
+    notifyErr('Please enter your 10-digit mobile number.');
+    return;
+  }
+
+  try {
+    localStorage.setItem(LAST_CALL_PHONE_KEY, phoneVal);
+  } catch (e) {}
 
   if (activeCallPollTimer) {
     clearInterval(activeCallPollTimer);
@@ -656,19 +719,20 @@ async function requestTrainStatusPhoneCall() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         phone_number: phoneVal,
-        train_number: currentTrainPageData.train_number,
-        station: currentTrainPageData.target_station?.station_code || null,
+        train_number: trainNumber.trim(),
+        station: stationCode ? stationCode.trim() : null,
         language: langVal,
       }),
     });
     const data = await res.json();
     if (!res.ok) {
       const msg = data.detail?.[0]?.msg || data.error || data.detail || 'Could not initiate phone call.';
-      alert(msg);
+      notifyErr(msg);
       return;
     }
 
-    renderCallStatusBox(data);
+    renderCallStatusBox(data, boxId);
+    if (isDock) loadRecentCallStatuses();
 
     if (['initiated', 'queued', 'ringing', 'in-progress'].includes(data.status)) {
       activeCallPollTimer = setInterval(async () => {
@@ -676,10 +740,11 @@ async function requestTrainStatusPhoneCall() {
           const pollRes = await fetch(`/api/telephony/calls/${encodeURIComponent(data.call_id)}`);
           if (!pollRes.ok) return;
           const pollData = await pollRes.json();
-          renderCallStatusBox(pollData);
+          renderCallStatusBox(pollData, boxId);
           if (!['initiated', 'queued', 'ringing', 'in-progress'].includes(pollData.status)) {
             clearInterval(activeCallPollTimer);
             activeCallPollTimer = null;
+            if (boxId === 'cs-status-box') loadRecentCallStatuses();
           }
         } catch (e) {}
       }, 3000);
@@ -689,5 +754,138 @@ async function requestTrainStatusPhoneCall() {
   } finally {
     btn.disabled = false;
     btn.textContent = '📞 Call Me Now';
+  }
+}
+
+async function requestTrainStatusPhoneCall() {
+  if (!currentTrainPageData) {
+    alert('Please open a live train first.');
+    return;
+  }
+  await initiateOutboundStatusCall({
+    phoneVal: (document.getElementById('td-call-phone-input')?.value || '').trim(),
+    trainNumber: currentTrainPageData.train_number,
+    stationCode: currentTrainPageData.target_station?.station_code || null,
+    langVal: document.getElementById('td-call-lang-select')?.value || 'hi-IN',
+    btn: document.getElementById('td-call-submit-btn'),
+    boxId: 'td-call-status-box',
+  });
+}
+
+function openCallStatusPage() {
+  showPage('call-status', { pushHash: false });
+  showCallStatusError('');
+  const td = currentTrainPageData || currentVoiceTrainData;
+  const trainEl = document.getElementById('cs-train-input');
+  const stEl = document.getElementById('cs-station-input');
+  const phoneEl = document.getElementById('cs-phone-input');
+  if (td && trainEl && !trainEl.value.trim()) {
+    trainEl.value = td.train_number || '';
+  }
+  if (td?.target_station?.station_code && stEl && !stEl.value.trim()) {
+    stEl.value = td.target_station.station_code;
+  }
+  if (phoneEl && !phoneEl.value.trim()) {
+    try {
+      const savedPhone = localStorage.getItem(LAST_CALL_PHONE_KEY);
+      if (savedPhone) phoneEl.value = savedPhone;
+    } catch (e) {}
+  }
+  loadRecentCallStatuses();
+}
+
+function closeCallStatusPage() {
+  if (typeof returnFromPanelPage === 'function') {
+    returnFromPanelPage();
+  } else {
+    navigateTo('home');
+  }
+}
+
+async function requestCallStatusFromDock() {
+  await initiateOutboundStatusCall({
+    phoneVal: (document.getElementById('cs-phone-input')?.value || '').trim(),
+    trainNumber: (document.getElementById('cs-train-input')?.value || '').trim(),
+    stationCode: (document.getElementById('cs-station-input')?.value || '').trim() || null,
+    langVal: document.getElementById('cs-lang-select')?.value || 'hi-IN',
+    btn: document.getElementById('cs-submit-btn'),
+    boxId: 'cs-status-box',
+  });
+}
+
+function prefillCallStatusTrain(trainNumber, stationCode) {
+  switchCallStatusTab('callback');
+  showCallStatusError('');
+  const el = document.getElementById('cs-train-input');
+  if (el) {
+    el.value = trainNumber;
+    el.focus();
+  }
+  if (stationCode) {
+    const st = document.getElementById('cs-station-input');
+    if (st) st.value = stationCode;
+  }
+}
+
+async function copyHelplineNumber() {
+  const num = '+17372508034';
+  const btn = document.getElementById('cs-copy-num-btn');
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(num);
+    }
+    if (btn) {
+      const orig = btn.textContent;
+      btn.textContent = '✅ Copied!';
+      setTimeout(() => { btn.textContent = orig; }, 1800);
+    }
+  } catch (e) {}
+}
+
+async function loadRecentCallStatuses() {
+  const listEl = document.getElementById('cs-recent-list');
+  if (!listEl) return;
+  try {
+    const res = await fetch('/api/telephony/calls?limit=5');
+    if (!res.ok) {
+      listEl.textContent = 'Could not load recent calls.';
+      return;
+    }
+    const data = await res.json();
+    const calls = data.calls || [];
+    if (!calls.length) {
+      listEl.innerHTML = '<div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-dashed border-slate-200 dark:border-slate-800 text-center text-slate-400">No outbound status calls placed yet. Try requesting a callback above!</div>';
+      return;
+    }
+    const badgeStyles = {
+      completed: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+      initiated: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+      queued: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+      ringing: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+      'in-progress': 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
+      simulated: 'bg-amber-500/15 text-amber-800 dark:text-amber-200',
+      failed: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+    };
+    listEl.innerHTML = calls.map((c) => {
+      const cls = badgeStyles[c.status] || 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200';
+      const when = c.created_at ? new Date(c.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+      return `
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="font-bold text-slate-900 dark:text-white truncate">Train ${escapeHtml(c.train_number)}${c.train_name ? ` • ${escapeHtml(c.train_name)}` : ''}</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(c.phone_number)} • ${escapeHtml(c.provider.toUpperCase())}${when ? ` • ${escapeHtml(when)}` : ''}</div>
+          </div>
+          <div class="shrink-0 flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${cls}">${escapeHtml(c.status)}</span>
+            <button type="button" onclick="prefillCallStatusTrain('${escapeHtml(c.train_number)}', '${escapeHtml(c.station || '')}')"
+              class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+              Reuse
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (e) {
+    listEl.textContent = 'Could not load recent calls.';
   }
 }

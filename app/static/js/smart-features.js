@@ -104,15 +104,23 @@ function triggerTicketScan() {
   input.click();
 }
 
+function _setScanStatusUi(cls, text) {
+  ['ticket-scan-status', 'home-ticket-scan-status'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.className = cls;
+    el.textContent = text;
+    el.classList.remove('hidden');
+  });
+}
+
 async function handleTicketScanUpload(input) {
   const file = input?.files?.[0];
   if (!file) return;
-  const statusEl = document.getElementById('ticket-scan-status');
-  if (statusEl) {
-    statusEl.className = 'px-4 py-2.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 text-xs text-indigo-800 dark:text-indigo-200';
-    statusEl.textContent = '📸 Scanning ticket / board with Gemini Vision...';
-    statusEl.classList.remove('hidden');
-  }
+  _setScanStatusUi(
+    'px-4 py-2.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 text-xs text-indigo-800 dark:text-indigo-200',
+    '📸 Scanning ticket / board with Gemini Vision...'
+  );
 
   const form = new FormData();
   form.append('file', file);
@@ -122,12 +130,10 @@ async function handleTicketScanUpload(input) {
     const data = await res.json();
     if (!res.ok) {
       const msg = data.error || data.detail || `Scan failed (${res.status})`;
-      if (statusEl) {
-        statusEl.className = 'px-4 py-2.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-700 dark:text-rose-300';
-        statusEl.textContent = `❌ ${msg}`;
-      } else {
-        alert(msg);
-      }
+      _setScanStatusUi(
+        'px-4 py-2.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-700 dark:text-rose-300',
+        `❌ ${msg}`
+      );
       return;
     }
 
@@ -159,19 +165,19 @@ async function handleTicketScanUpload(input) {
       data.is_valid_ticket_or_board === false
       || (typeof isValidTicketRecord === 'function' && !isValidTicketRecord(provisionalRecord))
     ) {
-      if (statusEl) {
-        statusEl.className = 'px-4 py-2.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-700 dark:text-rose-300';
-        statusEl.textContent = `❌ ${data.rejection_reason || 'Scanned image lacks valid Train # or From/To railway station details. Not added to history.'}`;
-      }
+      _setScanStatusUi(
+        'px-4 py-2.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-700 dark:text-rose-300',
+        `❌ ${data.rejection_reason || 'Scanned image lacks valid Train # or From/To railway station details. Not added to history.'}`
+      );
       return;
     }
 
     const saved = typeof saveBookedTicket === 'function' ? saveBookedTicket(provisionalRecord) : false;
     if (!saved) {
-      if (statusEl) {
-        statusEl.className = 'px-4 py-2.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-700 dark:text-rose-300';
-        statusEl.textContent = '❌ Could not verify ticket details — nothing was saved to history.';
-      }
+      _setScanStatusUi(
+        'px-4 py-2.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-700 dark:text-rose-300',
+        '❌ Could not verify ticket details — nothing was saved to history.'
+      );
       return;
     }
 
@@ -180,10 +186,10 @@ async function handleTicketScanUpload(input) {
     const metaParts = [provisionalRecord.coachSeat, provisionalRecord.travelDate].filter(Boolean);
     const metaSuffix = metaParts.length ? `, ${metaParts.join(' • ')}` : '';
     const verifiedBadge = provisionalRecord.verifiedByRailway ? ' (Verified)' : '';
-    if (statusEl) {
-      statusEl.className = 'px-4 py-2.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-800 dark:text-emerald-200';
-      statusEl.textContent = `✅ Scanned${verifiedBadge}: ${provisionalRecord.trainDisplay} (${provisionalRecord.fromStation} → ${provisionalRecord.toStation}${metaSuffix}) — saved to Tickets & opening Live Tracking...`;
-    }
+    _setScanStatusUi(
+      'px-4 py-2.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-800 dark:text-emerald-200',
+      `✅ Scanned${verifiedBadge}: ${provisionalRecord.trainDisplay} (${provisionalRecord.fromStation} → ${provisionalRecord.toStation}${metaSuffix}) — saved to Tickets & opening Live Tracking...`
+    );
 
     if (typeof openTrainDetailPage === 'function') {
       const toCodeMatch = toStation.match(/\(([A-Z]{2,5})\)/);
@@ -193,10 +199,10 @@ async function handleTicketScanUpload(input) {
       openMyTicketsView('booked');
     }
   } catch (err) {
-    if (statusEl) {
-      statusEl.className = 'px-4 py-2.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-700 dark:text-rose-300';
-      statusEl.textContent = `❌ Scan error: ${err.message}`;
-    }
+    _setScanStatusUi(
+      'px-4 py-2.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-700 dark:text-rose-300',
+      `❌ Scan error: ${err.message}`
+    );
   }
 }
 

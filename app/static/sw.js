@@ -1,5 +1,5 @@
 /* RailSaathi Service Worker — Low-Network / Tunnel Offline Fallback */
-const CACHE_NAME = 'railsaathi-offline-v1';
+const CACHE_NAME = 'railsaathi-offline-v2';
 const CORE_SHELL_ASSETS = [
   '/ui',
   '/static/css/styles.css',
