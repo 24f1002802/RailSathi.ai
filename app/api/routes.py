@@ -1,10 +1,14 @@
 """FastAPI route endpoints for RailSaathi."""
 
+import asyncio
+import base64
 import logging
 import re
 from datetime import datetime, timezone
 from pathlib import Path as FilePath
 from typing import List, Optional
+from uuid import uuid4
+from xml.sax.saxutils import escape as xml_escape
 
 import httpx
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Path, Query, Request, Response, UploadFile, WebSocket
@@ -35,6 +39,12 @@ from app.models.auth import (
 )
 from app.models.common import WelcomeResponse
 from app.models.health import HealthResponse
+from app.models.telephony import (
+    CallListResponse,
+    CallStatusRecord,
+    OutboundCallRequest,
+    OutboundCallResponse,
+)
 from app.models.train import (
     CoachPulseReportRequest,
     CoachPulseResponse,
@@ -50,6 +60,7 @@ from app.services.cache_service import get_railway_cache, get_tts_cache
 from app.services.coach_pulse_service import CoachPulseService, get_coach_pulse_service
 from app.services.exotel_service import ExotelCallSession
 from app.services.llm_service import LLMService
+from app.services.outbound_call_service import OutboundCallService
 from app.services.railway_service import (
     InvalidTrainNumberError,
     RailwayService,
@@ -175,6 +186,19 @@ def get_assistant_service(
         tts_service=get_tts_service(request=request, settings=settings),
         stt_service=get_stt_service(request=request, settings=settings),
         session_store=session_store,
+    )
+
+
+def get_outbound_call_service(
+    request: Request,
+    settings: Settings = Depends(get_settings),
+) -> OutboundCallService:
+    """Dependency provider for OutboundCallService."""
+    return OutboundCallService(
+        settings=settings,
+        railway_service=get_railway_service(request=request, settings=settings),
+        tts_service=get_tts_service(request=request, settings=settings),
+        client=_get_pooled_http_client(request),
     )
 
 
@@ -899,3 +923,330 @@ async def exotel_voicebot_stream(websocket: WebSocket) -> None:
         settings=settings,
     )
     await session.run()
+
+
+# ---------------------------------------------------------------------------
+# Outbound "Call Me with Train Status" Telephony Endpoints
+# ---------------------------------------------------------------------------
+
+
+def _build_base_url(request: Request) -> str:
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+    return f"{proto}://{host}"
+
+
+@router.post(
+    "/api/telephony/call-status",
+    response_model=OutboundCallResponse,
+    summary="Call User Phone with Live Train Status",
+    description=(
+        "Fetches live train status from RailRadar, synthesizes speech via Sarvam TTS, "
+        "and places an outbound phone call via Exotel or Twilio (or returns a simulated preview if unconfigured)."
+    ),
+)
+async def call_user_with_train_status(
+    request: Request,
+    payload: OutboundCallRequest,
+    service: OutboundCallService = Depends(get_outbound_call_service),
+) -> OutboundCallResponse:
+    """Initiate an outbound phone call to speak live train status to the user."""
+    return await service.initiate_status_call(
+        payload=payload,
+        base_url=_build_base_url(request),
+    )
+
+
+@router.get(
+    "/api/telephony/calls",
+    response_model=CallListResponse,
+    summary="List Recent Outbound Train-Status Calls",
+)
+async def list_outbound_calls(
+    limit: int = Query(20, ge=1, le=100),
+    service: OutboundCallService = Depends(get_outbound_call_service),
+) -> CallListResponse:
+    """Return recent outbound train-status call records."""
+    return CallListResponse(calls=service.list_recent_calls(limit=limit))
+
+
+@router.get(
+    "/api/telephony/calls/{call_id}",
+    response_model=CallStatusRecord,
+    summary="Get Outbound Call Status",
+)
+async def get_outbound_call_status(
+    call_id: str = Path(..., description="Call ID returned by /api/telephony/call-status"),
+    service: OutboundCallService = Depends(get_outbound_call_service),
+) -> CallStatusRecord:
+    """Retrieve the current status of an outbound train-status call."""
+    rec = service.get_call_status(call_id)
+    if not rec:
+        raise HTTPException(status_code=404, detail=f"Call '{call_id}' not found.")
+    return rec
+
+
+@router.api_route(
+    "/api/telephony/twilio/twiml/{call_id}",
+    methods=["GET", "POST"],
+    summary="TwiML / Voice Script for Outbound Train Status Call",
+)
+async def outbound_call_twiml(
+    request: Request,
+    call_id: str = Path(..., description="Call ID"),
+    service: OutboundCallService = Depends(get_outbound_call_service),
+) -> Response:
+    """Return XML voice instructions (<Play> or <Say>) for Twilio/Exotel."""
+    xml_body = service.build_twiml_response(call_id=call_id, base_url=_build_base_url(request))
+    return Response(content=xml_body, media_type="application/xml")
+
+
+@router.get(
+    "/api/telephony/audio/{call_id}.wav",
+    summary="Serve Synthesized 8kHz WAV Audio for Outbound Call",
+)
+async def outbound_call_audio(
+    call_id: str = Path(..., description="Call ID"),
+) -> Response:
+    """Serve cached or in-flight 8kHz WAV audio for telephony <Play>."""
+    wav_bytes = await OutboundCallService.resolve_audio(call_id)
+    if not wav_bytes:
+        raise HTTPException(status_code=404, detail="Call audio not found or expired.")
+    return Response(content=wav_bytes, media_type="audio/wav")
+
+
+@router.post(
+    "/api/telephony/status-callback/{call_id}",
+    summary="Exotel/Twilio Call Status Webhook",
+)
+async def outbound_call_status_callback(
+    request: Request,
+    call_id: str = Path(..., description="Call ID"),
+    service: OutboundCallService = Depends(get_outbound_call_service),
+) -> dict:
+    """Receive asynchronous call status updates (ringing, in-progress, completed, failed) from Exotel/Twilio."""
+    form = await request.form()
+    raw_status = str(form.get("CallStatus") or form.get("Status") or "").strip().lower()
+    raw_duration = form.get("CallDuration") or form.get("Duration")
+    call_sid = str(form.get("CallSid") or form.get("Sid") or "").strip() or None
+
+    duration_int: Optional[int] = None
+    if raw_duration is not None and str(raw_duration).strip().isdigit():
+        duration_int = int(str(raw_duration).strip())
+
+    if not raw_status:
+        raw_status = "updated"
+
+    updated = service.update_call_status(
+        call_id=call_id,
+        status=raw_status,
+        duration_seconds=duration_int,
+        provider_call_sid=call_sid,
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail=f"Call '{call_id}' not found.")
+    return {"call_id": call_id, "status": updated.status, "duration_seconds": updated.duration_seconds}
+
+
+# ---------------------------------------------------------------------------
+# Inbound Twilio Voicebot (User Calls In -> Sarvam TTS + Gemini + RailRadar)
+# ---------------------------------------------------------------------------
+
+
+def _effective_telephony_base_url(request: Request, settings: Settings) -> str:
+    return (settings.PUBLIC_BASE_URL or _build_base_url(request)).rstrip("/")
+
+
+async def _synthesize_and_cache_twiml_prompt(
+    *,
+    audio_key: str,
+    text: str,
+    language_code: str,
+    tts_service: SarvamTTSService,
+    sample_rate: int,
+    base_url: str,
+    tts_timeout: float = 3.5,
+) -> str:
+    """Return <Play>...</Play> using Sarvam TTS WAV audio, or <Say> fallback on timeout/error."""
+    if tts_service.is_configured:
+        try:
+            if not OutboundCallService.get_cached_audio(audio_key):
+                audio_b64, _req_id, _spk, _sr, _codec = await asyncio.wait_for(
+                    tts_service.synthesize_speech(
+                        text=text,
+                        language_code=language_code,
+                        sample_rate=sample_rate,
+                        output_codec="wav",
+                    ),
+                    timeout=tts_timeout,
+                )
+                OutboundCallService.cache_audio(audio_key, base64.b64decode(audio_b64))
+            audio_url = xml_escape(f"{base_url}/api/telephony/audio/{audio_key}.wav")
+            return f"<Play>{audio_url}</Play>"
+        except Exception:
+            pass
+    return f'<Say language="{xml_escape(language_code)}">{xml_escape(text)}</Say>'
+
+
+@router.api_route(
+    "/api/telephony/twilio/inbound",
+    methods=["GET", "POST"],
+    summary="Twilio Inbound Call Webhook (Plays Sarvam Welcome & Gathers Speech/DTMF)",
+)
+async def twilio_inbound_call(
+    request: Request,
+    settings: Settings = Depends(get_settings),
+    tts_service: SarvamTTSService = Depends(get_tts_service),
+) -> Response:
+    """Handle an incoming Twilio phone call: greet in Sarvam Hindi voice and listen for train query."""
+    base_url = _effective_telephony_base_url(request, settings)
+    gather_action = xml_escape(f"{base_url}/api/telephony/twilio/gather")
+
+    welcome_prompt, timeout_prompt, _followup, _busy = await asyncio.gather(
+        _synthesize_and_cache_twiml_prompt(
+            audio_key="inbound-welcome",
+            text=settings.EXOTEL_WELCOME_TEXT,
+            language_code="hi-IN",
+            tts_service=tts_service,
+            sample_rate=settings.EXOTEL_SAMPLE_RATE,
+            base_url=base_url,
+            tts_timeout=8.0,
+        ),
+        _synthesize_and_cache_twiml_prompt(
+            audio_key="inbound-timeout",
+            text="कोई इनपुट नहीं मिला। कृपया दोबारा कॉल करें। धन्यवाद।",
+            language_code="hi-IN",
+            tts_service=tts_service,
+            sample_rate=settings.EXOTEL_SAMPLE_RATE,
+            base_url=base_url,
+            tts_timeout=8.0,
+        ),
+        _synthesize_and_cache_twiml_prompt(
+            audio_key="inbound-followup",
+            text="कोई और सवाल हो तो बोलें, अन्यथा कॉल काट सकते हैं।",
+            language_code="hi-IN",
+            tts_service=tts_service,
+            sample_rate=settings.EXOTEL_SAMPLE_RATE,
+            base_url=base_url,
+            tts_timeout=8.0,
+        ),
+        _synthesize_and_cache_twiml_prompt(
+            audio_key="inbound-busy",
+            text="क्षमा करें, जानकारी लाने में समय लग रहा है। कृपया ट्रेन नंबर दोबारा बोलें या कीपैड पर दबाएं।",
+            language_code="hi-IN",
+            tts_service=tts_service,
+            sample_rate=settings.EXOTEL_SAMPLE_RATE,
+            base_url=base_url,
+            tts_timeout=8.0,
+        ),
+    )
+
+    xml_body = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        "<Response>"
+        f'<Gather input="speech dtmf" language="hi-IN" speechTimeout="auto" timeout="7" numDigits="5" action="{gather_action}" method="POST">'
+        f"{welcome_prompt}"
+        "</Gather>"
+        f"{timeout_prompt}"
+        "</Response>"
+    )
+    return Response(content=xml_body, media_type="application/xml")
+
+
+@router.post(
+    "/api/telephony/twilio/gather",
+    summary="Twilio Inbound Speech/DTMF Gather Handler (Replies in Sarvam Voice)",
+)
+async def twilio_inbound_gather(
+    request: Request,
+    settings: Settings = Depends(get_settings),
+    assistant: AssistantService = Depends(get_assistant_service),
+    tts_service: SarvamTTSService = Depends(get_tts_service),
+) -> Response:
+    """Process caller speech or keypad digits via Gemini + RailRadar and reply using Sarvam TTS."""
+    form = await request.form()
+    call_sid = str(form.get("CallSid") or f"TWILIO-{uuid4().hex[:8]}").strip()
+    speech_result = str(form.get("SpeechResult") or "").strip()
+    digits = str(form.get("Digits") or "").strip()
+
+    base_url = _effective_telephony_base_url(request, settings)
+    gather_action = xml_escape(f"{base_url}/api/telephony/twilio/gather")
+
+    # Pass bare digits directly so AssistantService hits the 0ms numeric fast-path
+    query_text = speech_result or (digits if digits else "")
+    if not query_text:
+        reprompt = await _synthesize_and_cache_twiml_prompt(
+            audio_key="inbound-reprompt",
+            text="क्षमा करें, मैं समझ नहीं पाई। कृपया अपनी ट्रेन का नंबर बोलें या कीपैड पर दबाएं।",
+            language_code="hi-IN",
+            tts_service=tts_service,
+            sample_rate=settings.EXOTEL_SAMPLE_RATE,
+            base_url=base_url,
+        )
+        xml_body = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            "<Response>"
+            f'<Gather input="speech dtmf" language="hi-IN" speechTimeout="auto" timeout="7" numDigits="5" action="{gather_action}" method="POST">'
+            f"{reprompt}"
+            "</Gather>"
+            "</Response>"
+        )
+        return Response(content=xml_body, media_type="application/xml")
+
+    timed_out_or_failed = False
+    try:
+        res = await asyncio.wait_for(
+            assistant.handle_text_query(
+                AssistantQueryRequest(
+                    text=query_text,
+                    include_audio=False,
+                    session_id=call_sid,
+                )
+            ),
+            timeout=6.5,
+        )
+        reply_text = res.reply_text
+        reply_lang = res.language_code or "hi-IN"
+    except Exception:
+        timed_out_or_failed = True
+        reply_text = "क्षमा करें, जानकारी लाने में समय लग रहा है। कृपया ट्रेन नंबर दोबारा बोलें या कीपैड पर दबाएं।"
+        reply_lang = "hi-IN"
+
+    audio_key = "inbound-busy" if timed_out_or_failed else f"inbound-{uuid4().hex[:12]}"
+    if timed_out_or_failed:
+        reply_prompt = await _synthesize_and_cache_twiml_prompt(
+            audio_key="inbound-busy",
+            text=reply_text,
+            language_code=reply_lang,
+            tts_service=tts_service,
+            sample_rate=settings.EXOTEL_SAMPLE_RATE,
+            base_url=base_url,
+            tts_timeout=3.5,
+        )
+    elif tts_service.is_configured:
+        OutboundCallService.start_background_audio_synthesis(
+            audio_id=audio_key,
+            text=reply_text,
+            language_code=reply_lang,
+            tts_service=tts_service,
+            sample_rate=settings.EXOTEL_SAMPLE_RATE,
+        )
+        reply_prompt = f"<Play>{xml_escape(f'{base_url}/api/telephony/audio/{audio_key}.wav')}</Play>"
+    else:
+        reply_prompt = f'<Say language="{xml_escape(reply_lang)}">{xml_escape(reply_text)}</Say>'
+
+    if OutboundCallService.get_cached_audio("inbound-followup") is not None:
+        followup_prompt = f"<Play>{xml_escape(f'{base_url}/api/telephony/audio/inbound-followup.wav')}</Play>"
+    else:
+        followup_prompt = '<Say language="hi-IN">कोई और सवाल हो तो बोलें, अन्यथा कॉल काट सकते हैं।</Say>'
+
+    xml_body = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        "<Response>"
+        f"{reply_prompt}"
+        f'<Gather input="speech dtmf" language="hi-IN" speechTimeout="auto" timeout="6" numDigits="5" action="{gather_action}" method="POST">'
+        f"{followup_prompt}"
+        "</Gather>"
+        "</Response>"
+    )
+    return Response(content=xml_body, media_type="application/xml")

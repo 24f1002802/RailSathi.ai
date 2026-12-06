@@ -60,7 +60,18 @@ class Settings(BaseSettings):
     RAZORPAY_KEY_SECRET: str = ""
     REQUIRE_REAL_PAYMENT: bool = True
 
-    # Exotel Telephony Configuration (Phase 3)
+    # Exotel & Outbound Telephony Configuration (Phase 3)
+    TELEPHONY_PROVIDER: str = "auto"  # 'auto', 'exotel', 'twilio'
+    PUBLIC_BASE_URL: str = ""
+    EXOTEL_ACCOUNT_SID: str = ""
+    EXOTEL_API_KEY: str = ""
+    EXOTEL_API_TOKEN: str = ""
+    EXOTEL_SUBDOMAIN: str = "api.exotel.com"
+    EXOTEL_CALLER_ID: str = ""
+    EXOTEL_APP_ID: str = ""
+    TWILIO_ACCOUNT_SID: str = ""
+    TWILIO_AUTH_TOKEN: str = ""
+    TWILIO_FROM_NUMBER: str = ""
     EXOTEL_SAMPLE_RATE: int = 8000
     EXOTEL_CHUNK_BYTES: int = 3200
     EXOTEL_VAD_RMS_THRESHOLD: float = 450.0

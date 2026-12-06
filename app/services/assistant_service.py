@@ -82,11 +82,51 @@ class AssistantService:
         return await self.handle_text_query(text_req)
 
     _NUMERIC_FAST_PATH_RE = re.compile(r"^\s*(\d{4,5})(?:\s+([A-Za-z]{2,5}))?\s*$")
+    _GREETING_WORDS = {
+        "hi", "hello", "hey", "hii", "hlo", "namaste", "namaskar", "pranam",
+        "haan", "hanji", "ji", "yes", "ok", "okay",
+        "हेलो", "हैलो", "हाय", "नमस्ते", "नमस्कार", "प्रणाम", "हाँ", "हां", "जी", "हाँ जी",
+    }
+    _FOOD_CATALOG_KEYWORDS = (
+        ("thali", "Deluxe Veg Rail Thali", "thali", 140),
+        ("biryani", "Hyderabadi Veg Dum Biryani + Raita", "biryani", 165),
+        ("dosa", "South Indian Masala Dosa & Sambar", "masala-dosa", 95),
+        ("chai", "2x Hot Samosa + Masala Chai Flask", "chai-samosa", 60),
+        ("samosa", "2x Hot Samosa + Masala Chai Flask", "chai-samosa", 60),
+        ("tea", "2x Hot Samosa + Masala Chai Flask", "chai-samosa", 60),
+        ("paneer", "Paneer Butter Masala + 3 Butter Roti", "paneer-combo", 185),
+        ("water", "Rail Neer 1L + Sandwich Combo", "water-snack", 75),
+        ("sandwich", "Rail Neer 1L + Sandwich Combo", "water-snack", 75),
+        ("food", "Deluxe Veg Rail Thali", "thali", 140),
+        ("khana", "Deluxe Veg Rail Thali", "thali", 140),
+        ("meal", "Deluxe Veg Rail Thali", "thali", 140),
+    )
+
+    @classmethod
+    def _try_greeting_fast_path(cls, text: str) -> Optional[ParsedTrainIntent]:
+        """Bypass Gemini NLU for simple greetings/acknowledgements on voice/phone calls."""
+        cleaned = re.sub(r"[!.,?।]+", "", (text or "").strip().lower())
+        if cleaned not in cls._GREETING_WORDS:
+            return None
+        is_hindi = any("\u0900" <= ch <= "\u097f" for ch in cleaned) or cleaned in {
+            "namaste", "namaskar", "pranam", "haan", "hanji", "ji",
+        }
+        return ParsedTrainIntent(
+            intent="clarification_needed",
+            detected_language="hi" if is_hindi else "en",
+            tts_language_code="hi-IN" if is_hindi else "en-IN",
+            clarification_question=(
+                "नमस्ते! कृपया अपनी ट्रेन का नंबर, ट्रेन का नाम, या कहाँ से कहाँ जाना है बताएं।"
+                if is_hindi
+                else "Hello! Please tell me your train number, train name, or your origin and destination stations."
+            ),
+        )
 
     @classmethod
     def _try_numeric_fast_path(cls, text: str) -> Optional[ParsedTrainIntent]:
-        """Bypass Gemini NLU for bare numeric train queries (e.g. '15103' or '15103 BNRS')."""
-        match = cls._NUMERIC_FAST_PATH_RE.match(text or "")
+        """Bypass Gemini NLU for bare numeric train queries (e.g. '15103', '15104!', or '15103 BNRS')."""
+        cleaned = re.sub(r"[!.,?।]+", " ", (text or "")).strip()
+        match = cls._NUMERIC_FAST_PATH_RE.match(cleaned)
         if not match:
             return None
         train_num = match.group(1)
@@ -180,8 +220,12 @@ class AssistantService:
         session_id = (request.session_id or "").strip() or uuid4().hex
         session_ctx = self.session_store.get_or_create(session_id)
 
-        # 1. Fast-path bare numeric queries & clear booking voice actions; otherwise use Gemini NLU
-        fast_intent = self._try_numeric_fast_path(request.text) or self._try_action_fast_path(request.text, session_ctx)
+        # 1. Fast-path bare numeric queries, greetings & clear booking/food voice actions; otherwise use Gemini NLU
+        fast_intent = (
+            self._try_numeric_fast_path(request.text)
+            or self._try_greeting_fast_path(request.text)
+            or self._try_action_fast_path(request.text, session_ctx)
+        )
         used_fast_path = fast_intent is not None
         parsed_intent = (
             fast_intent

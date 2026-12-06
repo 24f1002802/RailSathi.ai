@@ -580,3 +580,114 @@ function renderRouteStationsFor(prefix) {
     tbody.appendChild(tr);
   });
 }
+
+let activeCallPollTimer = null;
+
+function toggleCallMeCard(forceState) {
+  const card = document.getElementById('td-call-me-card');
+  if (!card) return;
+  const shouldShow = typeof forceState === 'boolean' ? forceState : card.classList.contains('hidden');
+  card.classList.toggle('hidden', !shouldShow);
+  if (shouldShow) {
+    const inp = document.getElementById('td-call-phone-input');
+    if (inp) inp.focus();
+  }
+}
+
+function renderCallStatusBox(data) {
+  const box = document.getElementById('td-call-status-box');
+  if (!box) return;
+  box.classList.remove('hidden');
+
+  const statusColors = {
+    initiated: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+    queued: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+    ringing: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+    'in-progress': 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
+    completed: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+    simulated: 'bg-amber-500/15 text-amber-800 dark:text-amber-200',
+    failed: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+  };
+  const badgeCls = statusColors[data.status] || 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300';
+
+  const audioHtml = data.audio_base64
+    ? `<div class="pt-1"><audio controls autoplay class="w-full h-9" src="data:audio/wav;base64,${data.audio_base64}"></audio></div>`
+    : '';
+
+  box.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="px-2.5 py-0.5 rounded-full font-bold uppercase text-[11px] ${badgeCls}">${escapeHtml(data.status)}</span>
+        <span class="font-mono text-slate-600 dark:text-slate-400">${escapeHtml(data.call_id)} • ${escapeHtml(data.provider.toUpperCase())}</span>
+      </div>
+      <span class="text-slate-500">${escapeHtml(data.phone_number)}</span>
+    </div>
+    <p class="text-slate-800 dark:text-slate-200 leading-relaxed"><strong>Call Script:</strong> ${escapeHtml(data.spoken_message)}</p>
+    ${data.detail ? `<p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(data.detail)}</p>` : ''}
+    ${audioHtml}
+  `;
+}
+
+async function requestTrainStatusPhoneCall() {
+  if (!currentTrainPageData) {
+    alert('Please open a live train first.');
+    return;
+  }
+  const phoneVal = (document.getElementById('td-call-phone-input')?.value || '').trim();
+  const langVal = document.getElementById('td-call-lang-select')?.value || 'hi-IN';
+  const btn = document.getElementById('td-call-submit-btn');
+
+  if (!phoneVal) {
+    alert('Please enter your mobile number.');
+    return;
+  }
+
+  if (activeCallPollTimer) {
+    clearInterval(activeCallPollTimer);
+    activeCallPollTimer = null;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Calling...';
+
+  try {
+    const res = await fetch('/api/telephony/call-status', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phone_number: phoneVal,
+        train_number: currentTrainPageData.train_number,
+        station: currentTrainPageData.target_station?.station_code || null,
+        language: langVal,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      const msg = data.detail?.[0]?.msg || data.error || data.detail || 'Could not initiate phone call.';
+      alert(msg);
+      return;
+    }
+
+    renderCallStatusBox(data);
+
+    if (['initiated', 'queued', 'ringing', 'in-progress'].includes(data.status)) {
+      activeCallPollTimer = setInterval(async () => {
+        try {
+          const pollRes = await fetch(`/api/telephony/calls/${encodeURIComponent(data.call_id)}`);
+          if (!pollRes.ok) return;
+          const pollData = await pollRes.json();
+          renderCallStatusBox(pollData);
+          if (!['initiated', 'queued', 'ringing', 'in-progress'].includes(pollData.status)) {
+            clearInterval(activeCallPollTimer);
+            activeCallPollTimer = null;
+          }
+        } catch (e) {}
+      }, 3000);
+    }
+  } catch (err) {
+    alert(`Network error: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '📞 Call Me Now';
+  }
+}
