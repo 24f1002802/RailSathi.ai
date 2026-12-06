@@ -392,17 +392,6 @@
         </div>
 
         <div id="home-ticket-scan-status" class="hidden px-4 py-2.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 text-xs text-indigo-800 dark:text-indigo-200"></div>
-
-        <!-- Instant Telemetry Sandbox Preview -->
-        <div class="px-4 py-2.5 rounded-2xl bg-white/80 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-          <span class="font-semibold text-slate-500 dark:text-slate-400">🧪 Instant Demo Telemetry (No API Quota Used):</span>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button type="button" onclick="loadScenario('on-time', 'BPL')" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-semibold transition">On-Time</button>
-            <button type="button" onclick="loadScenario('delayed', 'BPL')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 font-semibold transition">25m Delayed</button>
-            <button type="button" onclick="loadScenario('stale', 'BPL')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 font-semibold transition">Stale &gt;90m</button>
-            <button type="button" onclick="loadScenario('estimated', 'BPL')" class="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 font-semibold transition">Estimate</button>
-          </div>
-        </div>
       </div>
     </section>
 
@@ -1347,6 +1336,19 @@
             Account &amp; Pro Plan
           </button>
         </div>
+
+        <details class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] group">
+          <summary class="font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer flex items-center justify-between select-none">
+            <span>🧪 Offline Demo Telemetry Preview (No API Quota)</span>
+            <span class="text-sky-500 group-open:rotate-180 transition-transform">▼</span>
+          </summary>
+          <div class="flex flex-wrap items-center gap-1.5 pt-3">
+            <button type="button" onclick="loadScenario('on-time', 'BPL')" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-semibold transition">On-Time</button>
+            <button type="button" onclick="loadScenario('delayed', 'BPL')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 font-semibold transition">25m Delayed</button>
+            <button type="button" onclick="loadScenario('stale', 'BPL')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-700 dark:text-rose-300 font-semibold transition">Stale &gt;90m</button>
+            <button type="button" onclick="loadScenario('estimated', 'BPL')" class="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 font-semibold transition">Estimate</button>
+          </div>
+        </details>
       </div>
     </div>
     </section>
