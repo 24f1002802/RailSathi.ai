@@ -1,4 +1,4 @@
-# RailSaathi (`samvaad-ai`) 🚆🇮🇳
+# RailSaathi.ai 🚆🇮🇳
 
 **Voice-First Indian Railways Live Tracker, Multilingual AI Assistant & Phone Helpline**
 
